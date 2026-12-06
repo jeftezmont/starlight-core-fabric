@@ -1,8 +1,10 @@
 package dev.isnom.starlight.command;
 
 import com.mojang.brigadier.arguments.StringArgumentType;
+import com.mojang.brigadier.builder.RequiredArgumentBuilder;
 import com.mojang.brigadier.context.CommandContext;
 import com.mojang.brigadier.exceptions.CommandSyntaxException;
+import com.mojang.brigadier.exceptions.SimpleCommandExceptionType;
 import dev.isnom.starlight.config.LevelEntry;
 import dev.isnom.starlight.config.MedalEntry;
 import dev.isnom.starlight.config.StarlightConfig;
@@ -10,13 +12,13 @@ import dev.isnom.starlight.data.MedalGrant;
 import dev.isnom.starlight.data.StarlightSavedData;
 import dev.isnom.starlight.data.StoredPlayer;
 import dev.isnom.starlight.display.DisplayTeams;
+import dev.isnom.starlight.identity.PlayerIdentity;
 import dev.isnom.starlight.text.BadgeRenderer;
 import net.fabricmc.fabric.api.command.v2.CommandRegistrationCallback;
 import net.fabricmc.fabric.api.permission.v1.PermissionPredicates;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
 import net.minecraft.commands.SharedSuggestionProvider;
-import net.minecraft.commands.arguments.GameProfileArgument;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.resources.Identifier;
@@ -28,6 +30,7 @@ import net.minecraft.server.players.NameAndId;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
+import java.util.Optional;
 import java.util.OptionalLong;
 import java.util.UUID;
 import java.util.function.Predicate;
@@ -42,7 +45,7 @@ public final class StarlightCommands {
 				.executes(StarlightCommands::ownLevel)
 				.then(Commands.literal("set")
 					.requires(op("command/prank_set"))
-					.then(Commands.argument("jugador", GameProfileArgument.gameProfile())
+					.then(playerArgument()
 						.then(Commands.argument("nivel", StringArgumentType.word())
 							.suggests((context, builder) -> SharedSuggestionProvider.suggest(
 								StarlightConfig.get().levels.keySet(),
@@ -53,7 +56,7 @@ public final class StarlightCommands {
 							.executes(StarlightCommands::setLevel))))
 				.then(Commands.literal("get")
 					.requires(op("command/prank_get"))
-					.then(Commands.argument("jugador", GameProfileArgument.gameProfile())
+					.then(playerArgument()
 						.executes(StarlightCommands::getLevel)))
 				.then(Commands.literal("list")
 					.requires(op("command/prank_list"))
@@ -62,7 +65,7 @@ public final class StarlightCommands {
 			dispatcher.register(Commands.literal("medalla")
 				.requires(op("command/medalla"))
 				.then(Commands.literal("dar")
-					.then(Commands.argument("jugador", GameProfileArgument.gameProfile())
+					.then(playerArgument()
 						.then(Commands.argument("medalla", StringArgumentType.word())
 							.suggests((context, builder) -> SharedSuggestionProvider.suggest(
 								StarlightConfig.get().medals.keySet(),
@@ -74,13 +77,13 @@ public final class StarlightCommands {
 							.then(Commands.argument("duracion", StringArgumentType.word())
 								.executes(context -> giveMedal(context, true))))))
 				.then(Commands.literal("quitar")
-					.then(Commands.argument("jugador", GameProfileArgument.gameProfile())
+					.then(playerArgument()
 						.then(Commands.argument("medalla", StringArgumentType.word())
 							.suggests((context, builder) -> SharedSuggestionProvider.suggest(StarlightConfig.get().medals.keySet(), builder))
 							.executes(StarlightCommands::revokeMedal))))
 				.then(Commands.literal("lista")
 					.executes(StarlightCommands::listMedalDefinitions)
-					.then(Commands.argument("jugador", GameProfileArgument.gameProfile())
+					.then(playerArgument()
 						.executes(StarlightCommands::listPlayerMedals))));
 		});
 	}
@@ -296,8 +299,18 @@ public final class StarlightCommands {
 		}
 	}
 
+	private static RequiredArgumentBuilder<CommandSourceStack, String> playerArgument() {
+		return Commands.argument("jugador", StringArgumentType.word())
+			.suggests((context, builder) -> SharedSuggestionProvider.suggest(PlayerIdentity.knownNames(context.getSource().getServer()), builder));
+	}
+
 	private static List<NameAndId> profiles(CommandContext<CommandSourceStack> context) throws CommandSyntaxException {
-		return new ArrayList<>(GameProfileArgument.getGameProfiles(context, "jugador"));
+		String name = StringArgumentType.getString(context, "jugador");
+		Optional<NameAndId> resolved = PlayerIdentity.resolve(context.getSource().getServer(), name);
+		if (resolved.isEmpty()) {
+			throw new SimpleCommandExceptionType(Component.literal("No se encontró al jugador «" + name + "». Tiene que haber entrado al menos una vez; no se consulta a Mojang.")).create();
+		}
+		return new ArrayList<>(List.of(resolved.get()));
 	}
 
 	private static String nameOf(StarlightSavedData data, MinecraftServer server, UUID id) {

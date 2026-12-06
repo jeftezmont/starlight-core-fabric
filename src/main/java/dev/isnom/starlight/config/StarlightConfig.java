@@ -15,7 +15,7 @@ import java.util.LinkedHashMap;
 import java.util.Map;
 
 public final class StarlightConfig {
-	public static final String DEFAULT_BRAND = "Starlight Core (ISNOM) 26.3";
+	public static final String DEFAULT_BRAND = "&6&lStarlight Core (ISNOM) 26.3&r";
 	public static final String DEFAULT_PVP_MESSAGE = "El PvP está bloqueado: un jugador con nivel Sin pranks no puede hacer ni recibir daño de otros jugadores.";
 
 	private static final Gson GSON = new GsonBuilder().setPrettyPrinting().disableHtmlEscaping().create();
@@ -23,6 +23,8 @@ public final class StarlightConfig {
 
 	public String brand = DEFAULT_BRAND;
 	public String pvpBlockedMessage = DEFAULT_PVP_MESSAGE;
+	public Boolean chatHead = Boolean.TRUE;
+	public SkinFetchConfig skinFetch = SkinFetchConfig.createDefault();
 	public Map<String, LevelEntry> levels = new LinkedHashMap<>();
 	public Map<String, MedalEntry> medals = new LinkedHashMap<>();
 
@@ -65,6 +67,21 @@ public final class StarlightConfig {
 		if (loaded.medals == null) {
 			loaded.medals = new LinkedHashMap<>();
 		}
+		if (loaded.skinFetch == null) {
+			loaded.skinFetch = SkinFetchConfig.createDefault();
+			rewrite = true;
+		} else if (loaded.skinFetch.providers == null || loaded.skinFetch.providers.isEmpty()) {
+			loaded.skinFetch.providers = SkinFetchConfig.defaultProviders();
+			rewrite = true;
+		}
+		if (loaded.skinFetch.timeoutMillis <= 0) {
+			loaded.skinFetch.timeoutMillis = 2500;
+			rewrite = true;
+		}
+		if (loaded.skinFetch.ttlHours <= 0) {
+			loaded.skinFetch.ttlHours = 24;
+			rewrite = true;
+		}
 		instance = loaded;
 		if (rewrite) {
 			save(loaded);
@@ -72,7 +89,49 @@ public final class StarlightConfig {
 	}
 
 	public String brand() {
-		return brand == null || brand.isBlank() ? DEFAULT_BRAND : brand;
+		String raw = brand == null || brand.isBlank() ? DEFAULT_BRAND : brand;
+		return legacyCodes(raw);
+	}
+
+	public boolean chatHead() {
+		return chatHead == null || chatHead;
+	}
+
+	public SkinFetchConfig skinFetch() {
+		if (skinFetch == null) {
+			skinFetch = SkinFetchConfig.createDefault();
+		}
+		if (skinFetch.providers == null) {
+			skinFetch.providers = SkinFetchConfig.defaultProviders();
+		}
+		return skinFetch;
+	}
+
+	public static String legacyCodes(String raw) {
+		if (raw == null || raw.isEmpty()) {
+			return "";
+		}
+		StringBuilder out = new StringBuilder(raw.length());
+		for (int i = 0; i < raw.length(); i++) {
+			char current = raw.charAt(i);
+			if ((current == '&' || current == '§') && i + 1 < raw.length() && isLegacyCode(raw.charAt(i + 1))) {
+				out.append('§').append(Character.toLowerCase(raw.charAt(i + 1)));
+				i++;
+				continue;
+			}
+			out.append(current);
+		}
+		return out.toString();
+	}
+
+	private static boolean isLegacyCode(char code) {
+		return (code >= '0' && code <= '9')
+			|| (code >= 'a' && code <= 'f')
+			|| (code >= 'k' && code <= 'o')
+			|| code == 'r'
+			|| (code >= 'A' && code <= 'F')
+			|| (code >= 'K' && code <= 'O')
+			|| code == 'R';
 	}
 
 	public String pvpBlockedMessage() {

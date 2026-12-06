@@ -123,13 +123,31 @@ flowchart LR
 
 ## Marca en F3
 
-Por defecto el cliente muestra `Starlight Core (ISNOM) 26.3`. Se cambia con la clave `brand` de la config.
+Por defecto el cliente muestra **Starlight Core (ISNOM) 26.3** en dorado y negrita. La config guarda `&6&lStarlight Core (ISNOM) 26.3&r`; al enviarla, cada `&` seguido de un código de formato se convierte en `§`, que es lo que pinta la pantalla F3. También se pueden escribir los `§` directamente.
+
+## Cuentas premium, offline, EasyAuth y skins
+
+El servidor puede quedarse en `online-mode=true`. [EasyAuth](https://github.com/NikitaCartes/EasyAuth) deja entrar a quien no tiene cuenta premium y conserva el UUID real de Mojang para quien sí la tiene. Starlight Core no mira la opción `online-mode`. Cada dato se guarda con el UUID que ya trae el `GameProfile` del servidor. Nunca se recalcula un UUID offline a partir del nombre.
+
+`/prank` y `/medalla` buscan el nombre así, sin llamar a Mojang: primero quien está conectado, luego los datos guardados y la caché local de nombres del servidor, sin distinguir mayúsculas.
+
+EasyAuth y [FabricTailor](https://github.com/samolego/FabricTailor) son dependencias opcionales (`suggests`), no obligatorias. Si EasyAuth está instalado, las insignias del tab y del nametag esperan a `easyAuth$isAuthenticated` (el jugador ya hizo `/login`, o entró como premium con auto-login). Si el mod no está, o su API no responde, las insignias se muestran igual. No se duplica el prefijo del equipo: se sustituye el equipo de presentación entero.
+
+La cabeza del chat se arma en el momento del mensaje, con el `GameProfile` vivo:
+
+1. Si ese perfil ya tiene la propiedad `textures` (FabricTailor la escribe al entrar y al usar `/skin set`, y luego refresca al jugador), se usa esa textura tal cual.
+2. Si no hay texturas y el UUID es de Mojang (no es el UUID offline de ese nombre), se pide la skin en segundo plano, con tiempo de espera corto, en el orden de `skinFetch.providers`: el session server de Mojang (`sessionserver.mojang.com/session/minecraft/profile/<uuid>?unsigned=false`), luego MineTools (`api.minetools.eu/profile/<uuid>`, propiedades en `raw`) y Ashcon (`api.ashcon.app/mojang/v2/user/<uuid>`, propiedades en `textures.raw`). El resultado se guarda en memoria y en `config/starlight_core_skins.json` durante `ttlHours`. Si todas las APIs fallan, se reutiliza la última skin conocida.
+3. Si no hay texturas y el UUID es offline, la cabeza es la skin por defecto. Nunca se busca una skin por nombre, para no mostrar la cuenta premium de otra persona.
+
+La cabeza se puede apagar con `"chatHead": false`. En el chat solo se decora el nombre del tipo de mensaje, no el cuerpo firmado: un jugador premium con sesión firmada sigue validando la firma, y uno sin sesión (mensaje sin firmar) también ve la cabeza y las insignias.
 
 ## Configuración
 
 `config/starlight_core.json`:
 
-- `brand`: texto de la marca del servidor.
+- `brand`: marca del servidor. Acepta códigos `&` (`&6` dorado, `&l` negrita, `&r` restablecer).
+- `chatHead`: si se antepone la cabeza en el chat.
+- `skinFetch`: `timeoutMillis`, `ttlHours` y `providers`. En las URLs, `{uuid}` es el UUID sin guiones y `{uuid-dashed}` lo lleva con guiones.
 - `pvpBlockedMessage`: texto de la actionbar cuando se bloquea un golpe.
 - `levels`: nombre, icono, color `#RRGGBB` y descripción de cada nivel. Los cinco ids son fijos porque el PvP pacífico depende de `sin_pranks`.
 - `medals`: medallas. Campos: `name`, `icon`, `color`, `bold`, `description`.
@@ -173,8 +191,14 @@ Duration examples: `7d`, `12h`, `1d12h`. Omit it for a permanent medal. Give the
 
 `configurador` is aqua `#55FFFF`, icon `{ }` (braces with a space), bold, permanent. `serendipia` is the gold ✪ medal and can expire. Add later medals in `config/starlight_core.json` with `icon`, `color`, `name`, `description`, and optional `bold`.
 
-### Display
+### Accounts, EasyAuth, and skins
 
-Chat prepends the 1.21.9+ player-head `object` text component plus the badges by decorating the chat-type sender name. The signed message body is left alone, so secure chat stays valid. Tab and nametag use a display scoreboard team whose prefix is the badges plus the vanilla prefix and whose suffix is the vanilla suffix. The original team object is not overwritten.
+Leave `online-mode=true`. EasyAuth is what admits non-premium players while premium players keep their real Mojang UUID. This mod never reads `online-mode`. Data is keyed by the UUID already on the server `GameProfile`. Names in `/prank` and `/medalla` resolve locally (online player, then saved data, then the server name cache), case-insensitive, with no Mojang lookup and no offline UUID recomputed from the name.
 
-The F3 server brand defaults to `Starlight Core (ISNOM) 26.3` (`brand` in the config).
+EasyAuth and FabricTailor are `suggests`, not required dependencies. When EasyAuth is installed, tab and nametag badges wait until `easyAuth$isAuthenticated`. If the mod or that method is missing, badges show anyway.
+
+The chat head is built at message time from the live profile. A `textures` property (what FabricTailor writes on join and on `/skin set`) wins. A premium UUID with no textures is fetched off the server thread, with a short timeout, from `skinFetch.providers` in order: Mojang's session server, then MineTools `raw.properties`, then Ashcon `textures.raw`. Results are cached in memory and in `config/starlight_core_skins.json` for `ttlHours`, and the last known skin is kept when every API is down. An offline UUID with no textures gets the default skin. Skins are never resolved by name. `"chatHead": false` turns the head off.
+
+Chat decoration changes only the chat-type sender name, not the signed body, so a premium chat session still validates. Unsigned messages from players without a session get the same formatting.
+
+The F3 brand defaults to gold bold `§6§lStarlight Core (ISNOM) 26.3§r`. The config stores `&6&lStarlight Core (ISNOM) 26.3&r`; `&` format codes are translated to `§` before the brand is sent.

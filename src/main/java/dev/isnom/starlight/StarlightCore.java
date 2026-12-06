@@ -4,6 +4,7 @@ import dev.isnom.starlight.command.StarlightCommands;
 import dev.isnom.starlight.config.StarlightConfig;
 import dev.isnom.starlight.display.DisplayTeams;
 import dev.isnom.starlight.pvp.PvpGuard;
+import dev.isnom.starlight.skin.SkinService;
 import dev.isnom.starlight.test.StarlightDevTest;
 import net.fabricmc.api.ModInitializer;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
@@ -17,6 +18,7 @@ public final class StarlightCore implements ModInitializer {
 	@Override
 	public void onInitialize() {
 		StarlightConfig.load();
+		SkinService.load();
 		StarlightCommands.register();
 		PvpGuard.register();
 		DisplayTeams.register();

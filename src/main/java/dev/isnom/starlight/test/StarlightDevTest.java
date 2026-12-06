@@ -1,7 +1,14 @@
 package dev.isnom.starlight.test;
 
+import com.google.common.collect.ArrayListMultimap;
 import com.mojang.authlib.GameProfile;
+import com.mojang.authlib.properties.Property;
+import com.mojang.authlib.properties.PropertyMap;
 import dev.isnom.starlight.StarlightCore;
+import dev.isnom.starlight.auth.EasyAuthGate;
+import dev.isnom.starlight.identity.PlayerIdentity;
+import dev.isnom.starlight.skin.SkinService;
+import dev.isnom.starlight.skin.SkinTextures;
 import dev.isnom.starlight.command.DurationParser;
 import dev.isnom.starlight.config.StarlightConfig;
 import dev.isnom.starlight.data.MedalGrant;
@@ -17,8 +24,10 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.HoverEvent;
 import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.network.chat.contents.ObjectContents;
+import net.minecraft.core.UUIDUtil;
 import net.minecraft.network.chat.contents.objects.PlayerSprite;
 import net.minecraft.server.MinecraftServer;
+import net.minecraft.world.item.component.ResolvableProfile;
 import net.minecraft.server.players.NameAndId;
 import net.minecraft.world.level.storage.LevelResource;
 import net.minecraft.world.scores.PlayerTeam;
@@ -62,9 +71,16 @@ public final class StarlightDevTest {
 	}
 
 	private static void run(MinecraftServer server) throws Exception {
-		check("Starlight Core (ISNOM) 26.3".equals(server.getServerModName()), "marca F3/getServerModName=" + server.getServerModName());
+		check("§6§lStarlight Core (ISNOM) 26.3§r".equals(server.getServerModName()), "marca F3/getServerModName=" + server.getServerModName());
+		check("§6§lHola§r".equals(StarlightConfig.legacyCodes("&6&lHola&r")), "los códigos & se traducen a §");
 		Path config = FabricLoader.getInstance().getConfigDir().resolve("starlight_core.json");
 		String json = Files.readString(config);
+		check(json.contains("&6&lStarlight Core (ISNOM) 26.3&r"), "la config guarda la marca con códigos &");
+		check(json.contains("\"chatHead\": true"), "chatHead activo");
+		check(json.contains("sessionserver.mojang.com"), "proveedor de Mojang");
+		check(json.contains("api.minetools.eu"), "proveedor MineTools");
+		check(json.contains("api.ashcon.app"), "proveedor Ashcon");
+		check(EasyAuthGate.allowsBadges(null), "sin EasyAuth las insignias se muestran");
 		check(json.contains("\"configurador\""), "la config incluye configurador");
 		check(json.contains("{ }"), "el icono del configurador es { }");
 		check(json.contains("\"bold\": true"), "el configurador tiene bold");
@@ -119,6 +135,28 @@ public final class StarlightDevTest {
 		Component prefix = DisplayTeams.composePrefix(badges, Component.literal("[Rojo] "));
 		check(prefix.getString().contains("☠") && prefix.getString().contains("{ }") && prefix.getString().contains("[Rojo] "), "el prefijo conserva el del equipo");
 
+		StarlightConfig.get().skinFetch().providers.clear();
+		UUID offlineId = UUIDUtil.createOfflinePlayerUUID("CrackedGuy");
+		check(!PlayerIdentity.isPremiumUuid(offlineId, "CrackedGuy"), "UUID offline");
+		UUID premiumId = UUID.fromString("069a79f4-44e9-4726-a5be-fca90e38aaf5");
+		check(PlayerIdentity.isPremiumUuid(premiumId, "NotchLocal"), "UUID premium no se recalcula");
+		check(!premiumId.equals(UUIDUtil.createOfflinePlayerUUID("NotchLocal")), "el UUID premium no es el offline del nombre");
+		data.setLevel(premiumId, "NotchLocal", PrankLevels.BASICAS);
+		runCommand(server, "prank get NotchLocal");
+		check(PrankLevels.BASICAS.equals(data.level(premiumId)), "el nombre resuelve al UUID guardado");
+		check(data.players().get(UUIDUtil.createOfflinePlayerUUID("NotchLocal")) == null, "no se crea un UUID offline a partir del nombre");
+		check(SkinTextures.parse("{\"properties\":[{\"name\":\"textures\",\"value\":\"abc\",\"signature\":\"sig\"}]}").orElseThrow().value().equals("abc"), "json de Mojang");
+		check(SkinTextures.parse("{\"raw\":{\"properties\":[{\"name\":\"textures\",\"value\":\"mine\",\"signature\":\"s\"}]}}").orElseThrow().value().equals("mine"), "json de MineTools");
+		check(SkinTextures.parse("{\"textures\":{\"raw\":[{\"name\":\"textures\",\"value\":\"ash\",\"signature\":\"s\"}]}}").orElseThrow().value().equals("ash"), "json de Ashcon");
+		var properties = ArrayListMultimap.<String, Property>create();
+		properties.put("textures", new Property("textures", "tailor-value", "tailor-sig"));
+		GameProfile tailored = new GameProfile(offlineId, "CrackedGuy", new PropertyMap(properties));
+		ResolvableProfile tailoredProfile = SkinService.profileFor(tailored);
+		check(tailoredProfile instanceof ResolvableProfile.Static, "la cabeza con texturas no se resuelve por nombre");
+		check(tailoredProfile.partialProfile().properties().get("textures").iterator().next().value().equals("tailor-value"), "FabricTailor tiene prioridad");
+		ResolvableProfile fallback = SkinService.profileFor(new GameProfile(offlineId, "CrackedGuy"));
+		check(fallback.partialProfile().properties().get("textures").isEmpty(), "sin texturas, skin por defecto");
+		check(fallback.partialProfile().name().isEmpty(), "la skin por defecto no lleva el nombre");
 		Component decorated = ChatDecoration.decorateName(new GameProfile(PLAYER_ID, PLAYER_NAME), Component.literal("Nombre"));
 		check(!decorated.getSiblings().isEmpty() && decorated.getSiblings().getFirst().getContents() instanceof ObjectContents contents
 			&& contents.contents() instanceof PlayerSprite, "la cabeza es un componente object");

@@ -1,11 +1,13 @@
 package dev.isnom.starlight.display;
 
+import dev.isnom.starlight.auth.EasyAuthGate;
 import dev.isnom.starlight.data.StarlightSavedData;
 import dev.isnom.starlight.data.StoredPlayer;
 import dev.isnom.starlight.prank.PrankLevels;
 import dev.isnom.starlight.text.BadgeRenderer;
 import net.fabricmc.fabric.api.entity.event.v1.ServerPlayerEvents;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
+import net.fabricmc.fabric.api.networking.v1.ServerPlayConnectionEvents;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.server.MinecraftServer;
@@ -17,7 +19,9 @@ import net.minecraft.world.scores.Team;
 
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
@@ -28,6 +32,7 @@ public final class DisplayTeams {
 	public static boolean updating;
 
 	private static int tick;
+	private static final Map<UUID, Boolean> AUTH_SEEN = new HashMap<>();
 
 	private DisplayTeams() {
 	}
@@ -35,6 +40,7 @@ public final class DisplayTeams {
 	public static void register() {
 		ServerPlayerEvents.JOIN.register(DisplayTeams::refresh);
 		ServerPlayerEvents.AFTER_RESPAWN.register((oldPlayer, newPlayer, alive) -> refresh(newPlayer));
+		ServerPlayConnectionEvents.DISCONNECT.register((handler, server) -> AUTH_SEEN.remove(handler.getPlayer().getUUID()));
 		ServerTickEvents.END_SERVER_TICK.register(DisplayTeams::tick);
 	}
 
@@ -115,6 +121,10 @@ public final class DisplayTeams {
 			logical = null;
 			logicalName = null;
 		}
+		if (!EasyAuthGate.allowsBadges(player)) {
+			conceal(player, scoreboard, logical);
+			return;
+		}
 		StoredPlayer stored = data.players().get(player.getUUID());
 		String level = data.level(player.getUUID());
 		MutableComponent badges = BadgeRenderer.badges(level, stored == null ? java.util.List.of() : stored.medals.stream().filter(medal -> !medal.expired(System.currentTimeMillis())).toList());
@@ -129,17 +139,38 @@ public final class DisplayTeams {
 			if (player.getTeam() != display) {
 				scoreboard.addPlayerToTeam(player.getScoreboardName(), display);
 			}
-			List<PlayerTeam> empty = new ArrayList<>();
-			for (PlayerTeam candidate : scoreboard.getPlayerTeams()) {
-				if (candidate != display && isDisplayTeam(candidate.getName()) && candidate.getPlayers().isEmpty()) {
-					empty.add(candidate);
-				}
-			}
-			for (PlayerTeam candidate : empty) {
-				scoreboard.removePlayerTeam(candidate);
-			}
+			removeEmptyDisplayTeams(scoreboard, display);
 		} finally {
 			updating = false;
+		}
+	}
+
+	private static void conceal(ServerPlayer player, ServerScoreboard scoreboard, PlayerTeam logical) {
+		updating = true;
+		try {
+			PlayerTeam current = player.getTeam();
+			if (current != null && isDisplayTeam(current.getName())) {
+				if (logical != null) {
+					scoreboard.addPlayerToTeam(player.getScoreboardName(), logical);
+				} else {
+					scoreboard.removePlayerFromTeam(player.getScoreboardName());
+				}
+			}
+			removeEmptyDisplayTeams(scoreboard, null);
+		} finally {
+			updating = false;
+		}
+	}
+
+	private static void removeEmptyDisplayTeams(ServerScoreboard scoreboard, PlayerTeam keep) {
+		List<PlayerTeam> empty = new ArrayList<>();
+		for (PlayerTeam candidate : scoreboard.getPlayerTeams()) {
+			if (candidate != keep && isDisplayTeam(candidate.getName()) && candidate.getPlayers().isEmpty()) {
+				empty.add(candidate);
+			}
+		}
+		for (PlayerTeam candidate : empty) {
+			scoreboard.removePlayerTeam(candidate);
 		}
 	}
 
@@ -209,8 +240,12 @@ public final class DisplayTeams {
 			return;
 		}
 		Set<UUID> changed = StarlightSavedData.get(server).purgeExpired(System.currentTimeMillis());
-		if (changed.isEmpty()) {
-			return;
+		for (ServerPlayer player : server.getPlayerList().getPlayers()) {
+			boolean allowed = EasyAuthGate.allowsBadges(player);
+			Boolean previous = AUTH_SEEN.put(player.getUUID(), allowed);
+			if (previous != null && previous != allowed) {
+				changed.add(player.getUUID());
+			}
 		}
 		for (UUID id : changed) {
 			ServerPlayer player = server.getPlayerList().getPlayer(id);
