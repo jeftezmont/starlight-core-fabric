@@ -5,9 +5,15 @@
 	"name": "Starlight Core",
 	"description": "Niveles de prank, medallas y PvP pacífico. Solo servidor: un cliente vanilla no necesita el mod.",
 	"authors": [
-		"ISNOM",
-		"Jefté"
+		"Jefté Montenegro",
+		"ISNOM"
 	],
+	"contact": {
+		"homepage": "https://github.com/jeftezmont/starlight-core-fabric",
+		"sources": "https://github.com/jeftezmont/starlight-core-fabric",
+		"issues": "https://github.com/jeftezmont/starlight-core-fabric/issues",
+		"paypal": "https://paypal.me/isnom"
+	},
 	"license": "MIT",
 	"environment": "server",
 	"entrypoints": {

@@ -3,6 +3,20 @@ build/
 out/
 classes/
 run/
+**/run/
+
+# secrets
+.env
+.env.*
+*.pem
+*.key
+*.p12
+*.jks
+*.keystore
+credentials.json
+secrets/
+usercache.json
+*.bundle
 *.launch
 .idea/
 *.iml

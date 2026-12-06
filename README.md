@@ -1,10 +1,16 @@
 # Starlight Core
 
+[![GitHub stars](https://img.shields.io/github/stars/jeftezmont/starlight-core-fabric?style=social)](https://github.com/jeftezmont/starlight-core-fabric)
+
 Mod de **solo servidor** para Minecraft Java 26.3. Los clientes vanilla entran sin instalar nada: el mod no añade bloques, objetos ni registros sincronizados, y `fabric.mod.json` declara `"environment": "server"`.
 
 Cada jugador tiene un nivel de prank (inspirado en EliteCraft 4) y puede acumular medallas. El icono del nivel y las medallas se ven en el chat, en la lista de jugadores y en el nametag, sin borrar el prefijo ni el sufijo del equipo vanilla. Quien está en **Sin pranks** no hace ni recibe daño de otros jugadores.
 
-Autor: **ISNOM / Jefté**.
+Autor: **Jefté Montenegro / ISNOM**. Código: [github.com/jeftezmont/starlight-core-fabric](https://github.com/jeftezmont/starlight-core-fabric).
+
+Se usa en los servidores de Minecraft de ISNOM, **Starlight** y **Redstorm**, y es libre para quien quiera usarlo (MIT). Donaciones: https://paypal.me/isnom
+
+Si te sirve, dale una ⭐ al repo: nos ayuda mucho.
 
 ## Requisitos
 
@@ -154,7 +160,11 @@ La cabeza se puede apagar con `"chatHead": false`. En el chat solo se decora el 
 
 ## English
 
-Server-side Fabric mod for Minecraft Java 26.3. Vanilla clients join without a client mod (`"environment": "server"`). The mod adds no synced blocks or items.
+Server-side Fabric mod for Minecraft Java 26.3. Source and homepage: https://github.com/jeftezmont/starlight-core-fabric. Author: Jefté Montenegro / ISNOM. Vanilla clients join without a client mod (`"environment": "server"`). The mod adds no synced blocks or items.
+
+It runs on ISNOM's Minecraft servers, Starlight and Redstorm, and it is free for anyone to use (MIT). Donations: https://paypal.me/isnom
+
+If it's useful, please ⭐ star the repo, it really helps us.
 
 Each player has one prank level, default **Sin pranks**, and any number of medals. Badges show before the name in chat, in the tab list, and on the nametag, and they keep an existing vanilla team prefix and suffix. **Sin pranks** players neither deal nor take player-caused damage (melee, projectiles, tridents, and other damage whose source entity is a player). A blocked hit tells the attacker on the action bar.
 
