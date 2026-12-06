@@ -1,0 +1,154 @@
+package dev.isnom.starlight.profile;
+
+import dev.isnom.starlight.config.StarlightConfig;
+import dev.isnom.starlight.data.MedalGrant;
+import dev.isnom.starlight.data.StoredPlayer;
+
+import java.util.ArrayList;
+import java.util.List;
+
+public final class MedalDisplay {
+	private MedalDisplay() {
+	}
+
+	public static List<MedalGrant> owned(StoredPlayer player, long now) {
+		if (player == null) {
+			return List.of();
+		}
+		return player.medals.stream().filter(medal -> !medal.expired(now)).toList();
+	}
+
+	public static List<MedalGrant> visible(StoredPlayer player, long now) {
+		List<MedalGrant> owned = owned(player, now);
+		if (player == null || player.hideAllMedals) {
+			return List.of();
+		}
+		int max = StarlightConfig.get().maxVisibleMedals();
+		if (!player.medalVisibilitySet) {
+			return owned.stream().limit(max).toList();
+		}
+		List<MedalGrant> shown = new ArrayList<>();
+		for (String id : player.visibleMedals) {
+			for (MedalGrant grant : owned) {
+				if (grant.id().equals(id) && shown.stream().noneMatch(existing -> existing.id().equals(id)) && shown.size() < max) {
+					shown.add(grant);
+				}
+			}
+		}
+		return shown;
+	}
+
+	public static void onGranted(StoredPlayer player, String medalId, boolean created, long now) {
+		if (!created || player.hideAllMedals || contains(player.visibleMedals, medalId)) {
+			return;
+		}
+		if (!player.medalVisibilitySet) {
+			return;
+		}
+		if (visible(player, now).size() < StarlightConfig.get().maxVisibleMedals()) {
+			player.visibleMedals.add(medalId);
+		}
+	}
+
+	public static String show(StoredPlayer player, String medalId, Integer position, long now) {
+		if (!owns(player, medalId, now)) {
+			return "No tienes la medalla «" + medalId + "».";
+		}
+		materialize(player, now);
+		player.hideAllMedals = false;
+		player.visibleMedals.removeIf(medalId::equals);
+		int max = StarlightConfig.get().maxVisibleMedals();
+		if (player.visibleMedals.size() >= max) {
+			return "Solo puedes mostrar " + max + " medallas. Oculta una antes.";
+		}
+		int index = player.visibleMedals.size();
+		if (position != null) {
+			index = Math.max(1, Math.min(position, player.visibleMedals.size() + 1)) - 1;
+		}
+		player.visibleMedals.add(index, medalId);
+		return null;
+	}
+
+	public static String hide(StoredPlayer player, String medalId, long now) {
+		if (!owns(player, medalId, now) && player.medal(medalId).isEmpty()) {
+			return "No tienes la medalla «" + medalId + "».";
+		}
+		materialize(player, now);
+		player.visibleMedals.removeIf(medalId::equals);
+		return null;
+	}
+
+	public static String order(StoredPlayer player, List<String> ids, long now) {
+		int max = StarlightConfig.get().maxVisibleMedals();
+		if (ids.size() > max) {
+			return "Solo puedes mostrar " + max + " medallas.";
+		}
+		for (String id : ids) {
+			if (!owns(player, id, now)) {
+				return "No tienes la medalla «" + id + "».";
+			}
+		}
+		player.hideAllMedals = false;
+		player.medalVisibilitySet = true;
+		player.visibleMedals.clear();
+		player.visibleMedals.addAll(ids);
+		return null;
+	}
+
+	public static void hideAll(StoredPlayer player) {
+		player.hideAllMedals = true;
+		player.medalVisibilitySet = true;
+	}
+
+	public static void showAll(StoredPlayer player, long now) {
+		player.hideAllMedals = false;
+		player.medalVisibilitySet = true;
+		player.visibleMedals.clear();
+		int max = StarlightConfig.get().maxVisibleMedals();
+		for (MedalGrant grant : owned(player, now)) {
+			if (player.visibleMedals.size() >= max) {
+				break;
+			}
+			player.visibleMedals.add(grant.id());
+		}
+	}
+
+	public static String move(StoredPlayer player, String medalId, int delta, long now) {
+		materialize(player, now);
+		int index = player.visibleMedals.indexOf(medalId);
+		if (index < 0) {
+			return "Esa medalla no está visible.";
+		}
+		int target = index + delta;
+		if (target < 0 || target >= player.visibleMedals.size()) {
+			return null;
+		}
+		player.visibleMedals.add(target, player.visibleMedals.remove(index));
+		return null;
+	}
+
+	private static void materialize(StoredPlayer player, long now) {
+		if (player.medalVisibilitySet) {
+			player.visibleMedals.removeIf(id -> !owns(player, id, now));
+			return;
+		}
+		List<String> implied = new ArrayList<>();
+		for (MedalGrant grant : owned(player, now)) {
+			if (implied.size() >= StarlightConfig.get().maxVisibleMedals()) {
+				break;
+			}
+			implied.add(grant.id());
+		}
+		player.visibleMedals.clear();
+		player.visibleMedals.addAll(implied);
+		player.medalVisibilitySet = true;
+	}
+
+	private static boolean owns(StoredPlayer player, String medalId, long now) {
+		return player.medal(medalId).filter(grant -> !grant.expired(now)).isPresent();
+	}
+
+	private static boolean contains(List<String> ids, String medalId) {
+		return ids.stream().anyMatch(medalId::equals);
+	}
+}

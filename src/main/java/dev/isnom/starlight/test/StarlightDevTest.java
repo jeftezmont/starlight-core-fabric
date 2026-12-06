@@ -86,6 +86,9 @@ public final class StarlightDevTest {
 		check(json.contains("Filantropía"), "nombre Filantropía");
 		check(json.contains("❤") || json.contains("\\u2764"), "icono corazón");
 		check(json.contains("#AA0000"), "color de filantropia");
+		check(json.contains("\"leyenda\""), "la config incluye leyenda");
+		check(StarlightConfig.get().medal("leyenda").bold, "leyenda va en negrita");
+		check("\u2605".equals(StarlightConfig.get().medal("leyenda").icon), "icono estrella de leyenda");
 		check(json.contains("\"levelLockDays\": 7"), "bloqueo de nivel de 7 días");
 		check(json.contains("\"pvpToggleCooldownSeconds\": 60"), "cooldown de pvp");
 		check(json.contains("\"configurador\""), "la config incluye configurador");
@@ -219,6 +222,7 @@ public final class StarlightDevTest {
 		check(PvpToggle.trySet(server, PLAYER_ID, PLAYER_NAME, false, true) == PvpToggle.Result.OK, "el operador ignora el combate");
 
 		long now = System.currentTimeMillis();
+		data.clearLevelLock(PLAYER_ID);
 		check(data.selfSetLevel(PLAYER_ID, PLAYER_NAME, PrankLevels.BASICAS, now) == StarlightSavedData.SelfLevelResult.OK, "el primer autocambio de nivel es libre");
 		check(data.pvpPlus(PLAYER_ID) || !PrankLevels.SIN_PRANKS.equals(data.level(PLAYER_ID)), "sigue en un nivel con pranks");
 		check(data.selfSetLevel(PLAYER_ID, PLAYER_NAME, PrankLevels.ELITE, now) == StarlightSavedData.SelfLevelResult.LOCKED, "el autocambio queda bloqueado");

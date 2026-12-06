@@ -27,6 +27,8 @@ public final class StarlightConfig {
 	public Integer pvpToggleCooldownSeconds = 60;
 	public Integer pvpCombatTagSeconds = 15;
 	public Integer levelLockDays = 7;
+	public Integer maxVisibleMedals = 3;
+	public Integer profileNotesMaxLength = 256;
 	public Boolean chatHead = Boolean.TRUE;
 	public SkinFetchConfig skinFetch = SkinFetchConfig.createDefault();
 	public Map<String, LevelEntry> levels = new LinkedHashMap<>();
@@ -75,6 +77,14 @@ public final class StarlightConfig {
 		}
 		if (loaded.levelLockDays == null) {
 			loaded.levelLockDays = 7;
+			rewrite = true;
+		}
+		if (loaded.maxVisibleMedals == null) {
+			loaded.maxVisibleMedals = 3;
+			rewrite = true;
+		}
+		if (loaded.profileNotesMaxLength == null) {
+			loaded.profileNotesMaxLength = 256;
 			rewrite = true;
 		}
 		if (loaded.levels == null) {
@@ -164,6 +174,14 @@ public final class StarlightConfig {
 
 	public int levelLockDays() {
 		return levelLockDays == null ? 7 : Math.max(0, levelLockDays);
+	}
+
+	public int maxVisibleMedals() {
+		return maxVisibleMedals == null || maxVisibleMedals < 1 ? 3 : maxVisibleMedals;
+	}
+
+	public int profileNotesMaxLength() {
+		return profileNotesMaxLength == null || profileNotesMaxLength < 1 ? 256 : profileNotesMaxLength;
 	}
 
 	public LevelEntry level(String id) {
@@ -272,6 +290,13 @@ public final class StarlightConfig {
 			"#AA0000",
 			false,
 			"Otorgado a quienes hayan donado su tiempo para cumplir un encargo."
+		));
+		config.medals.put("leyenda", new MedalEntry(
+			"Leyenda",
+			"\u2605",
+			"#FFAA00",
+			true,
+			"Jugador legendario de Starlight y Redstorm. Su historia ya forma parte del mapa."
 		));
 		return config;
 	}

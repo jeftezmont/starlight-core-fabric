@@ -108,6 +108,7 @@ Un jugador puede llevar varias. Se dibujan después del icono de prank, en el or
 | `serendipia` | ✪ | `#FFAA00` | no | la que indiques al darla |
 | `configurador` | `{ }` | `#55FFFF` | sí | permanente |
 | `filantropia` | ❤ | `#AA0000` | no | permanente |
+| `leyenda` | ★ | `#FFAA00` | sí | permanente |
 
 Para añadir otra medalla basta con una entrada nueva en `medals` y reiniciar (o volver a generar la clave si faltaba: al arrancar se rellenan las medallas por defecto que no estén).
 
@@ -210,7 +211,7 @@ Duration examples: `7d`, `12h`, `1d12h`. Omit it for a permanent medal. Give the
 /medalla dar <player> configurador
 ```
 
-`configurador` is aqua `#55FFFF`, icon `{ }` (braces with a space), bold, permanent. `serendipia` is the gold ✪ medal and can expire. Add later medals in `config/starlight_core.json` with `icon`, `color`, `name`, `description`, and optional `bold`.
+`configurador` is aqua `#55FFFF`, icon `{ }` (braces with a space), bold, permanent. `serendipia` is the gold ✪ medal and can expire. `filantropia` is a red ❤. `leyenda` is a gold ★ and its icon is bold. Add later medals in `config/starlight_core.json` with `icon`, `color`, `name`, `description`, and optional `bold`.
 
 ### Accounts, EasyAuth, and skins
 

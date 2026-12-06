@@ -4,6 +4,7 @@ import dev.isnom.starlight.auth.EasyAuthGate;
 import dev.isnom.starlight.data.StarlightSavedData;
 import dev.isnom.starlight.data.StoredPlayer;
 import dev.isnom.starlight.prank.PrankLevels;
+import dev.isnom.starlight.profile.MedalDisplay;
 import dev.isnom.starlight.text.BadgeRenderer;
 import net.fabricmc.fabric.api.entity.event.v1.ServerPlayerEvents;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
@@ -128,7 +129,7 @@ public final class DisplayTeams {
 		StoredPlayer stored = data.players().get(player.getUUID());
 		String level = data.level(player.getUUID());
 		boolean pvpPlus = data.pvpPlus(player.getUUID());
-		MutableComponent badges = BadgeRenderer.badges(level, pvpPlus, stored == null ? java.util.List.of() : stored.medals.stream().filter(medal -> !medal.expired(System.currentTimeMillis())).toList());
+		MutableComponent badges = BadgeRenderer.badges(level, pvpPlus, MedalDisplay.visible(stored, System.currentTimeMillis()));
 		String teamName = teamName(logicalName, level, stored);
 		updating = true;
 		try {
@@ -225,10 +226,11 @@ public final class DisplayTeams {
 	private static String teamName(String logicalName, String level, StoredPlayer stored) {
 		StringBuilder medals = new StringBuilder();
 		if (stored != null) {
-			for (var medal : stored.medals) {
-				if (!medal.expired(System.currentTimeMillis())) {
-					medals.append(medal.id()).append(',');
-				}
+			if (stored.hideAllMedals) {
+				medals.append("hide");
+			}
+			for (var medal : MedalDisplay.visible(stored, System.currentTimeMillis())) {
+				medals.append(medal.id()).append(',');
 			}
 		}
 		String key = (logicalName == null ? "" : logicalName) + "#" + (level == null ? PrankLevels.SIN_PRANKS : level) + "#" + (stored != null && stored.pvpPlus ? "+" : "-") + "#" + medals;

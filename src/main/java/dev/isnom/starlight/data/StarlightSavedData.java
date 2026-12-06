@@ -4,6 +4,7 @@ import com.mojang.serialization.Codec;
 import dev.isnom.starlight.StarlightCore;
 import dev.isnom.starlight.config.StarlightConfig;
 import dev.isnom.starlight.prank.PrankLevels;
+import dev.isnom.starlight.profile.MedalDisplay;
 import net.minecraft.core.UUIDUtil;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.MinecraftServer;
@@ -198,6 +199,7 @@ public final class StarlightSavedData extends SavedData {
 		if (!replaced) {
 			player.medals.add(new MedalGrant(medalId, expiresAt));
 		}
+		MedalDisplay.onGranted(player, medalId, !replaced, System.currentTimeMillis());
 		setDirty();
 		return !replaced;
 	}
@@ -209,6 +211,7 @@ public final class StarlightSavedData extends SavedData {
 		}
 		boolean removed = player.medals.removeIf(medal -> medal.id().equals(medalId));
 		if (removed) {
+			player.visibleMedals.removeIf(medalId::equals);
 			setDirty();
 		}
 		return removed;
@@ -217,8 +220,10 @@ public final class StarlightSavedData extends SavedData {
 	public Set<UUID> purgeExpired(long now) {
 		Set<UUID> changed = new HashSet<>();
 		for (Map.Entry<UUID, StoredPlayer> entry : players.entrySet()) {
-			boolean removed = entry.getValue().medals.removeIf(medal -> medal.expired(now));
-			if (removed) {
+			StoredPlayer player = entry.getValue();
+			boolean removed = player.medals.removeIf(medal -> medal.expired(now));
+			boolean trimmed = player.visibleMedals.removeIf(id -> player.medal(id).isEmpty() || player.medal(id).get().expired(now));
+			if (removed || trimmed) {
 				changed.add(entry.getKey());
 			}
 		}
