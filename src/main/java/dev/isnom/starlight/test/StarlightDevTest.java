@@ -132,8 +132,14 @@ public final class StarlightDevTest {
 		check(hoverText.contains("tras bambalinas"), "hover con la descripción");
 		Component serendipiaIcon = find(badges, "✪");
 		check(serendipiaIcon != null && !serendipiaIcon.getStyle().isBold(), "serendipia sin negrita");
-		Component prefix = DisplayTeams.composePrefix(badges, Component.literal("[Rojo] "));
-		check(prefix.getString().contains("☠") && prefix.getString().contains("{ }") && prefix.getString().contains("[Rojo] "), "el prefijo conserva el del equipo");
+		Component suffix = DisplayTeams.composeSuffix(badges, Component.literal(" ★"));
+		String suffixText = suffix.getString();
+		check(suffixText.startsWith(" ☠"), "hay un espacio antes del icono");
+		int skull = suffixText.indexOf('☠');
+		int medal = suffixText.indexOf("{ }");
+		int star = suffixText.lastIndexOf('★');
+		check(skull > 0 && skull < medal && medal < star, "orden: espacio, nivel, medallas, sufijo vanilla (" + suffixText + ")");
+		check(!suffixText.contains("[Rojo]"), "el rango no va en el sufijo");
 
 		StarlightConfig.get().skinFetch().providers.clear();
 		UUID offlineId = UUIDUtil.createOfflinePlayerUUID("CrackedGuy");

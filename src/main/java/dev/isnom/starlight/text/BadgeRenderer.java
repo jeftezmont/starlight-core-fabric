@@ -44,7 +44,6 @@ public final class BadgeRenderer {
 				row.append(icon(medal.icon, medal.name, StarlightConfig.color(medal.color, 0xFFFFFF), medal.bold, medal.description));
 			}
 		}
-		row.append(Component.literal(" "));
 		return row;
 	}
 

@@ -4,7 +4,7 @@
 
 Mod de **solo servidor** para Minecraft Java 26.3. Los clientes vanilla entran sin instalar nada: el mod no añade bloques, objetos ni registros sincronizados, y `fabric.mod.json` declara `"environment": "server"`.
 
-Cada jugador tiene un nivel de prank (inspirado en EliteCraft 4) y puede acumular medallas. El icono del nivel y las medallas se ven en el chat, en la lista de jugadores y en el nametag, sin borrar el prefijo ni el sufijo del equipo vanilla. Quien está en **Sin pranks** no hace ni recibe daño de otros jugadores.
+Cada jugador tiene un nivel de prank (inspirado en EliteCraft 4) y puede acumular medallas. El orden, en el chat, en la lista y en el nametag, es: prefijo del equipo, nombre, un espacio, icono del nivel y medallas. La cabeza solo va en el chat, delante de todo. El prefijo y el sufijo del equipo vanilla se conservan. Quien está en **Sin pranks** no hace ni recibe daño de otros jugadores.
 
 Autor: **Jefté Montenegro / ISNOM**. Código: [github.com/jeftezmont/starlight-core-fabric](https://github.com/jeftezmont/starlight-core-fabric).
 
@@ -108,23 +108,20 @@ Para añadir otra medalla basta con una entrada nueva en `medals` y reiniciar (o
 
 ```mermaid
 flowchart LR
-  subgraph jugador [Jugador]
-    nivel[Un nivel de prank]
-    medallas[Cero o más medallas]
-  end
-  nivel --> insignias[Icono ☠ + medallas]
-  medallas --> insignias
-  insignias --> tab[Lista TAB]
-  insignias --> tag[Nametag]
-  insignias --> chat[Chat]
-  cabeza[Cabeza object] --> chat
-  equipo[Prefijo y sufijo del equipo vanilla] --> tab
-  equipo --> tag
-  equipo --> chat
+  cabeza[Cabeza, solo chat] --> orden
+  rango[Prefijo del equipo] --> orden
+  nombre[Nombre] --> orden
+  insignias["Espacio + ☠ + medallas"] --> orden
+  sufijo[Sufijo del equipo] --> orden
+  orden[Orden visible] --> chat[Chat]
+  orden --> tab[Lista TAB]
+  orden --> tag[Nametag]
 ```
 
-- **Chat.** Delante del nombre va la cabeza del jugador (componente de texto `object` / `player`, el de 1.21.9+) y luego las insignias. Se añade al nombre decorativo del tipo de chat, no al cuerpo firmado del mensaje, así que el chat seguro sigue siendo válido. El formato vanilla `<%s> %s` deja la cabeza y las insignias dentro de los ángulos, justo antes del nombre.
-- **TAB y nametag.** Las insignias van en un equipo de presentación por grupo (mismo equipo vanilla y mismas insignias). El prefijo de ese equipo es `insignias + prefijo vanilla` y el sufijo se copia tal cual. El equipo original no se reescribe. El color, la visibilidad y el fuego amigo se copian. Si dos jugadores comparten equipo vanilla pero distintas insignias, el fuego amigo del equipo original se sigue respetando. La colisión entre esos subgrupos puede no coincidir con la del equipo original, porque en vanilla la colisión es por equipo.
+Ejemplo de chat: `<cabeza [Admin] jeftezmont ☠ ✪ { }>`. En la lista y en el nametag es igual, sin la cabeza: `[Admin] jeftezmont ☠ ✪ { }`.
+
+- **Chat.** La cabeza (componente `object` / `player`, el de 1.21.9+) va la primera. Después el prefijo del equipo, el nombre, un espacio, el icono del nivel y las medallas separadas por espacios. Se añade al nombre decorativo del tipo de chat, no al cuerpo firmado, así que el chat seguro sigue siendo válido.
+- **TAB y nametag.** El prefijo del equipo de presentación es el prefijo vanilla (el rango). Las insignias van en el sufijo, después del nombre, y a continuación se conserva el sufijo vanilla si lo había. El equipo original no se reescribe. El color, la visibilidad y el fuego amigo se copian. Si dos jugadores comparten equipo vanilla pero distintas insignias, el fuego amigo del equipo original se sigue respetando. La colisión entre esos subgrupos puede no coincidir con la del equipo original, porque en vanilla la colisión es por equipo.
 - Al pasar el cursor por un icono se ve el nombre en su color y, debajo, la descripción.
 
 ## Marca en F3
@@ -166,7 +163,7 @@ It runs on ISNOM's Minecraft servers, Starlight and Redstorm, and it is free for
 
 If it's useful, please ⭐ star the repo, it really helps us.
 
-Each player has one prank level, default **Sin pranks**, and any number of medals. Badges show before the name in chat, in the tab list, and on the nametag, and they keep an existing vanilla team prefix and suffix. **Sin pranks** players neither deal nor take player-caused damage (melee, projectiles, tridents, and other damage whose source entity is a player). A blocked hit tells the attacker on the action bar.
+Each player has one prank level, default **Sin pranks**, and any number of medals. Everywhere the order is team prefix, name, one space, prank icon, then medals. Chat also puts the player head first. Any existing team suffix stays after the medals. **Sin pranks** players neither deal nor take player-caused damage (melee, projectiles, tridents, and other damage whose source entity is a player). A blocked hit tells the attacker on the action bar.
 
 ### Build and install
 

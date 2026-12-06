@@ -174,20 +174,21 @@ public final class DisplayTeams {
 		}
 	}
 
-	public static Component composePrefix(Component badges, Component vanillaPrefix) {
-		MutableComponent prefix = Component.empty().append(badges);
-		if (vanillaPrefix != null && !vanillaPrefix.equals(Component.empty()) && !vanillaPrefix.getString().isEmpty()) {
-			prefix.append(vanillaPrefix);
-		} else if (vanillaPrefix != null && !vanillaPrefix.getSiblings().isEmpty()) {
-			prefix.append(vanillaPrefix);
+	public static Component composeSuffix(Component badges, Component vanillaSuffix) {
+		MutableComponent suffix = Component.empty().append(Component.literal(" ")).append(badges);
+		if (hasText(vanillaSuffix)) {
+			suffix.append(vanillaSuffix);
 		}
-		return prefix;
+		return suffix;
+	}
+
+	private static boolean hasText(Component component) {
+		return component != null && (!component.getString().isEmpty() || !component.getSiblings().isEmpty());
 	}
 
 	private static void apply(PlayerTeam display, Component badges, PlayerTeam logical) {
-		Component vanillaPrefix = logical == null ? Component.empty() : logical.getPlayerPrefix();
-		Component prefix = composePrefix(badges, vanillaPrefix);
-		Component suffix = logical == null ? Component.empty() : logical.getPlayerSuffix();
+		Component prefix = logical == null || logical.getPlayerPrefix() == null ? Component.empty() : logical.getPlayerPrefix();
+		Component suffix = composeSuffix(badges, logical == null ? Component.empty() : logical.getPlayerSuffix());
 		if (!prefix.equals(display.getPlayerPrefix())) {
 			display.setPlayerPrefix(prefix);
 		}
