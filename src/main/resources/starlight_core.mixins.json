@@ -6,7 +6,8 @@
 		"ServerBrandMixin",
 		"PlayerListChatMixin",
 		"ServerScoreboardMixin",
-		"EntityTeamDamageMixin"
+		"EntityTeamDamageMixin",
+		"CustomClickMixin"
 	],
 	"injectors": {
 		"defaultRequire": 1

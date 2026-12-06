@@ -7,6 +7,7 @@ import dev.isnom.starlight.config.StarlightConfig;
 import dev.isnom.starlight.data.MedalGrant;
 import dev.isnom.starlight.data.StoredPlayer;
 import dev.isnom.starlight.prank.PrankLevels;
+import dev.isnom.starlight.profile.MedalDisplay;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.HoverEvent;
 import net.minecraft.network.chat.MutableComponent;
@@ -55,9 +56,8 @@ public final class BadgeRenderer {
 
 	public static MutableComponent badges(StoredPlayer player, long now) {
 		String level = player == null || player.level == null ? PrankLevels.SIN_PRANKS : player.level;
-		List<MedalGrant> medals = player == null ? List.of() : player.medals.stream().filter(medal -> !medal.expired(now)).toList();
 		boolean plus = player != null && player.pvpPlus;
-		return badges(level, plus, medals);
+		return badges(level, plus, MedalDisplay.visible(player, now));
 	}
 
 	public static MutableComponent icon(String glyph, String name, int color, boolean bold, String description) {

@@ -10,22 +10,34 @@ import dev.isnom.starlight.identity.PlayerIdentity;
 import dev.isnom.starlight.skin.SkinService;
 import dev.isnom.starlight.skin.SkinTextures;
 import dev.isnom.starlight.command.DurationParser;
+import dev.isnom.starlight.command.MedalCommands;
 import dev.isnom.starlight.config.StarlightConfig;
 import dev.isnom.starlight.data.MedalGrant;
+import dev.isnom.starlight.data.SavedSpot;
 import dev.isnom.starlight.data.StarlightSavedData;
 import dev.isnom.starlight.data.StoredPlayer;
 import dev.isnom.starlight.display.DisplayTeams;
 import dev.isnom.starlight.pvp.PvpGuard;
 import dev.isnom.starlight.pvp.PvpToggle;
 import dev.isnom.starlight.prank.PrankLevels;
+import dev.isnom.starlight.profile.MedalDisplay;
+import dev.isnom.starlight.profile.ProfileScreens;
+import dev.isnom.starlight.profile.ProfileService;
+import dev.isnom.starlight.profile.ProfileText;
 import dev.isnom.starlight.text.BadgeRenderer;
 import dev.isnom.starlight.text.ChatDecoration;
 import net.fabricmc.loader.api.FabricLoader;
+import net.minecraft.ChatFormatting;
+import net.minecraft.commands.Commands;
+import net.minecraft.core.UUIDUtil;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.NbtOps;
+import net.minecraft.nbt.Tag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.HoverEvent;
 import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.network.chat.contents.ObjectContents;
-import net.minecraft.core.UUIDUtil;
+import net.minecraft.server.dialog.Dialog;
 import net.minecraft.network.chat.contents.objects.PlayerSprite;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.world.item.component.ResolvableProfile;
@@ -89,6 +101,13 @@ public final class StarlightDevTest {
 		check(json.contains("\"leyenda\""), "la config incluye leyenda");
 		check(StarlightConfig.get().medal("leyenda").bold, "leyenda va en negrita");
 		check("\u2605".equals(StarlightConfig.get().medal("leyenda").icon), "icono estrella de leyenda");
+		check("#FFAA00".equals(StarlightConfig.get().medal("leyenda").color), "leyenda es dorada");
+		check(StarlightConfig.get().medal("leyenda").description.contains("Su historia ya forma parte del mapa"), "hover de leyenda");
+		check(!StarlightConfig.get().medal("filantropia").bold, "filantropia no va en negrita");
+		check(StarlightConfig.get().medal("filantropia").description.contains("donado su tiempo"), "hover de filantropia");
+		check(json.contains("\"maxVisibleMedals\": 3"), "máximo de medallas visibles");
+		check(json.contains("\"profileNotesMaxLength\": 256"), "límite de notas");
+		check(StarlightConfig.get().maxVisibleMedals() == 3, "maxVisibleMedals en memoria");
 		check(json.contains("\"levelLockDays\": 7"), "bloqueo de nivel de 7 días");
 		check(json.contains("\"pvpToggleCooldownSeconds\": 60"), "cooldown de pvp");
 		check(json.contains("\"configurador\""), "la config incluye configurador");
@@ -236,6 +255,139 @@ public final class StarlightDevTest {
 		runCommand(server, "prank set TestPlayer elite reiniciar");
 		check(data.levelChangedAt(PLAYER_ID) > 0L, "reiniciar empieza el bloqueo");
 		check(data.levelLockRemainingMillis(PLAYER_ID, System.currentTimeMillis()) > 6L * 86_400_000L, "quedan casi 7 días");
+
+		check("Hola\nlinea".equals(ProfileText.sanitizeNotes("Hola§\u0007\nlinea", 256)), "las notas se limpian");
+		check(ProfileText.sanitizeNotes("a".repeat(300), 256).length() == 256, "las notas se recortan");
+		check(ProfileText.birthday("3/11").orElse("").equals("03/11"), "cumpleaños normalizado");
+		check(ProfileText.birthday("").orElse("x").isEmpty(), "cumpleaños vacío");
+		check(ProfileText.birthday("32/01").isEmpty(), "cumpleaños inválido");
+		check(ProfileText.birthday("1/13").isEmpty(), "mes inválido");
+
+		UUID profileId = UUID.fromString("33333333-4444-5555-6666-777777777777");
+		String profileName = "PerfilTest";
+		data.rememberName(profileId, profileName);
+		StoredPlayer profile = data.getOrCreate(profileId);
+		profile.medals.clear();
+		profile.visibleMedals.clear();
+		profile.medalVisibilitySet = false;
+		profile.hideAllMedals = false;
+		profile.pvpPlus = false;
+		data.setDirty();
+
+		CompoundTag form = new CompoundTag();
+		form.putString("notas", "Hola§\u0007\nlinea");
+		form.putString("cumple", "3/11");
+		form.putString("compartir", "no");
+		check(ProfileService.applyTag(server, profileId, profileName, form), "el formulario guarda un cumpleaños válido");
+		profile = data.players().get(profileId);
+		check("Hola\nlinea".equals(profile.notes), "notas guardadas");
+		check("03/11".equals(profile.birthday), "cumpleaños guardado");
+		check(!profile.shareLocation, "la ubicación deja de compartirse");
+		CompoundTag badDay = new CompoundTag();
+		badDay.putString("notas", "Sigue");
+		badDay.putString("cumple", "32/01");
+		check(!ProfileService.applyTag(server, profileId, profileName, badDay), "un cumpleaños inválido se rechaza");
+		profile = data.players().get(profileId);
+		check("03/11".equals(profile.birthday), "el cumpleaños anterior se conserva");
+		check("Sigue".equals(profile.notes), "las notas sí se actualizan");
+		data.setBase(profileId, profileName, new SavedSpot("minecraft:overworld", 4, 64, 8));
+		data.setPortal(profileId, profileName, new SavedSpot("minecraft:the_nether", 1, 2, 3));
+		check("4, 64, 8 (overworld)".equals(profile.base.format()), "la base se lee sin el prefijo minecraft");
+		String hidden = text(ProfileService.viewLines(server, profileId, profileName, false));
+		check(!hidden.contains("Base:") && !hidden.contains("Portal:"), "sin compartir, base y portal no se ven");
+		check(hidden.contains("Cumpleaños: 03/11") && hidden.contains("Notas: Sigue"), "el perfil de chat muestra notas y cumpleaños");
+		String opened = text(ProfileService.viewLines(server, profileId, profileName, true));
+		check(opened.contains("Base: 4, 64, 8 (overworld)") && opened.contains("Portal: 1, 2, 3 (the_nether)"), "un operador ve base y portal");
+		PlayerTeam rank = server.getScoreboard().getPlayerTeam("rango_perfil");
+		if (rank == null) {
+			rank = server.getScoreboard().addPlayerTeam("rango_perfil");
+		}
+		rank.setPlayerPrefix(Component.literal("[Admin]").withStyle(ChatFormatting.RED));
+		data.setLogicalTeam(profileId, "rango_perfil");
+		check(text(ProfileService.viewLines(server, profileId, profileName, false)).contains("[Admin]"), "el rango es el prefijo del equipo");
+
+		long medalNow = System.currentTimeMillis();
+		data.grantMedal(profileId, profileName, "serendipia", Optional.empty());
+		data.grantMedal(profileId, profileName, "filantropia", Optional.empty());
+		check(MedalDisplay.visible(profile, medalNow).size() == 2, "las dos primeras medallas se ven solas");
+		data.grantMedal(profileId, profileName, "leyenda", Optional.empty());
+		check(MedalDisplay.visible(profile, medalNow).stream().map(MedalGrant::id).toList().equals(java.util.List.of("serendipia", "filantropia", "leyenda")), "la tercera entra sola");
+		data.grantMedal(profileId, profileName, "configurador", Optional.empty());
+		check(MedalDisplay.visible(profile, medalNow).size() == 3, "la cuarta no cabe");
+		check(MedalDisplay.visible(profile, medalNow).stream().noneMatch(grant -> grant.id().equals("configurador")), "configurador queda oculto");
+		check(MedalDisplay.show(profile, "configurador", null, medalNow) != null, "mostrar la cuarta avisa del máximo");
+		check(MedalDisplay.hide(profile, "serendipia", medalNow) == null, "se oculta una");
+		check(MedalDisplay.visible(profile, medalNow).stream().noneMatch(grant -> grant.id().equals("serendipia")), "serendipia ya no se dibuja");
+		data.grantMedal(profileId, profileName, "extra", Optional.empty());
+		check(MedalDisplay.visible(profile, medalNow).stream().anyMatch(grant -> grant.id().equals("extra")), "una medalla nueva ocupa el hueco");
+		check(MedalDisplay.order(profile, java.util.List.of("leyenda", "leyenda"), medalNow) != null, "no se repite una medalla");
+		check(MedalDisplay.order(profile, java.util.List.of("leyenda", "filantropia", "extra"), medalNow) == null, "el orden lo elige el jugador");
+		check(MedalDisplay.visible(profile, medalNow).stream().map(MedalGrant::id).toList().equals(java.util.List.of("leyenda", "filantropia", "extra")), "el orden visible es el elegido");
+		MutableComponent shown = BadgeRenderer.badges(profile, medalNow);
+		check(shown.getString().contains("\u2605") && shown.getString().contains("\u2764"), "leyenda y filantropia siguen en la fila");
+		check(!shown.getString().contains("{ }"), "una medalla oculta no entra en la fila");
+		Component leyendaIcon = find(shown, "\u2605");
+		check(leyendaIcon != null && leyendaIcon.getStyle().isBold(), "la estrella de leyenda se pinta en negrita");
+		HoverEvent leyendaHover = leyendaIcon.getStyle().getHoverEvent();
+		check(leyendaHover instanceof HoverEvent.ShowText && ((HoverEvent.ShowText) leyendaHover).value().getString().contains("Su historia ya forma parte del mapa"), "hover de la estrella");
+		String badgeSuffix = DisplayTeams.composeSuffix(shown, Component.empty()).getString();
+		check(badgeSuffix.startsWith(" ") && badgeSuffix.indexOf('\u2605') < badgeSuffix.indexOf('\u2764'), "chat y nametag usan el orden visible");
+		MedalDisplay.hideAll(profile);
+		check(MedalDisplay.visible(profile, medalNow).isEmpty(), "ocultar todas vacía la fila");
+		check(profile.medals.size() >= 4, "ocultar todas no quita la propiedad");
+		check(MedalDisplay.show(profile, "leyenda", 1, medalNow) == null, "se puede volver a mostrar una");
+		check(java.util.List.of("leyenda").equals(MedalDisplay.visible(profile, medalNow).stream().map(MedalGrant::id).toList()), "queda solo en la posición 1");
+		MedalDisplay.hideAll(profile);
+		data.grantMedal(profileId, profileName, "otra", Optional.empty());
+		check(MedalDisplay.visible(profile, medalNow).isEmpty(), "con ocultar todas no entra sola");
+		MedalDisplay.showAll(profile, medalNow);
+		check(MedalDisplay.visible(profile, medalNow).size() == 3, "mostrar todas rellena hasta 3");
+		check(MedalDisplay.visible(profile, medalNow).getFirst().id().equals("serendipia"), "mostrar todas sigue el orden de concesión");
+		String opMedals = text(ProfileService.viewLines(server, profileId, profileName, true));
+		check(opMedals.contains("(oculta)"), "un operador ve las medallas ocultas");
+		String publicMedals = text(ProfileService.viewLines(server, profileId, profileName, false));
+		check(!publicMedals.contains("(oculta)"), "el resto solo ve las visibles");
+		check(MedalCommands.describe(profile, medalNow).getFirst().getString().contains("Visibles: 3/3"), "el listado marca el cupo");
+
+		data.clearLevelLock(profileId);
+		String currentLevel = data.level(profileId);
+		String firstLevel = PrankLevels.BASICAS.equals(currentLevel) ? PrankLevels.ELITE : PrankLevels.BASICAS;
+		check(data.selfSetLevel(profileId, profileName, firstLevel, System.currentTimeMillis()) == StarlightSavedData.SelfLevelResult.OK, "el perfil puede cambiar de nivel la primera vez");
+		String secondLevel = PrankLevels.BASICAS.equals(data.level(profileId)) ? PrankLevels.ELITE : PrankLevels.BASICAS;
+		check(data.selfSetLevel(profileId, profileName, secondLevel, System.currentTimeMillis()) == StarlightSavedData.SelfLevelResult.LOCKED, "el segundo cambio del perfil queda bloqueado");
+		String levelDialog = encode(server, ProfileScreens.levelPicker(server, profileId));
+		check(levelDialog.contains("Podr") && levelDialog.contains("cambiar tu nivel"), "el selector muestra el bloqueo");
+		String editor = encode(server, ProfileScreens.editor(server, profileId));
+		check(editor.contains("Editando tu perfil"), "título del editor");
+		check(editor.contains("notas") && editor.contains("cumple") && editor.contains("compartir"), "el diálogo manda notas, cumpleaños y ubicación");
+		check(editor.contains("starlight_core:perfil"), "Hecho usa el click personalizado");
+		int pauseAt = editor.indexOf("pause");
+		String pauseBits = pauseAt < 0 ? editor : editor.substring(pauseAt, Math.min(editor.length(), pauseAt + 12));
+		check(pauseBits.startsWith("pause:0"), "el diálogo no pausa el servidor (" + pauseBits + ")");
+		String viewer = encode(server, ProfileScreens.view(profileName, ProfileService.viewLines(server, profileId, profileName, true)));
+		check(viewer.contains("Perfil de PerfilTest"), "título del perfil");
+		String medalsDialog = encode(server, ProfileScreens.medallero(server, profileId));
+		check(medalsDialog.contains("Ocultar todas"), "el medallero ofrece ocultar todas");
+
+		Tag encodedPlayer = StoredPlayer.CODEC.encodeStart(NbtOps.INSTANCE, data.players().get(profileId)).getOrThrow(IllegalStateException::new);
+		StoredPlayer loaded = StoredPlayer.CODEC.parse(NbtOps.INSTANCE, encodedPlayer).getOrThrow(IllegalStateException::new);
+		check("Sigue".equals(loaded.notes) && "03/11".equals(loaded.birthday) && !loaded.shareLocation, "el perfil sobrevive al codec");
+		check(loaded.base != null && loaded.base.x() == 4 && loaded.portal != null && loaded.portal.z() == 3, "base y portal sobreviven al codec");
+		check(loaded.visibleMedals.size() == 3 && !loaded.hideAllMedals, "la visibilidad sobrevive al codec");
+
+		checkParses(server, "medallas");
+		checkParses(server, "medallas mostrar leyenda 1");
+		checkParses(server, "medallas ocultar leyenda");
+		checkParses(server, "medallas orden leyenda filantropia serendipia");
+		checkParses(server, "medallas ocultar-todas");
+		checkParses(server, "medallas mostrar-todas");
+		checkParses(server, "perfil");
+		checkParses(server, "perfil ver PerfilTest");
+		checkParses(server, "perfil medalla mostrar leyenda 2");
+		runCommand(server, "perfil ver PerfilTest");
+		runCommand(server, "medallas");
+		runCommand(server, "perfil");
+		check(Commands.LEVEL_GAMEMASTERS.check(server.createCommandSourceStack().permissions()), "la consola cuenta como operador");
 	}
 
 	private static Component find(Component root, String text) {
@@ -249,6 +401,25 @@ public final class StarlightDevTest {
 			}
 		}
 		return null;
+	}
+
+	private static String text(java.util.List<Component> lines) {
+		StringBuilder out = new StringBuilder();
+		for (Component line : lines) {
+			out.append(line.getString()).append('\n');
+		}
+		return out.toString();
+	}
+
+	private static String encode(MinecraftServer server, Dialog dialog) {
+		var ops = server.registryAccess().createSerializationContext(NbtOps.INSTANCE);
+		Tag tag = Dialog.DIRECT_CODEC.encodeStart(ops, dialog).getOrThrow(IllegalStateException::new);
+		return tag.toString();
+	}
+
+	private static void checkParses(MinecraftServer server, String command) {
+		var parsed = server.getCommands().getDispatcher().parse(command, server.createCommandSourceStack());
+		check(parsed.getReader().getRemaining().isEmpty(), "parse /" + command + " sobra «" + parsed.getReader().getRemaining() + "»");
 	}
 
 	private static void runCommand(MinecraftServer server, String command) {

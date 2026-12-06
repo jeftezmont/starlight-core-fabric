@@ -101,7 +101,7 @@ El daño entre jugadores (golpes, proyectiles, tridentes y otras fuentes cuyo ca
 
 ## Medallas
 
-Un jugador puede llevar varias. Se dibujan después del icono de prank, en el orden en que se concedieron. Son datos de `config/starlight_core.json`: icono, color, nombre, descripción y, si hace falta, `"bold": true` para pintar el icono en negrita.
+Un jugador puede llevar varias. Por defecto se dibujan después del icono de prank, en el orden en que se concedieron, hasta `maxVisibleMedals` (3). El jugador elige cuáles se ven y en qué orden; el resto sigue siendo suyo, pero no sale en el chat, el tab ni el nametag. También puede ocultarlas todas. Son datos de `config/starlight_core.json`: icono, color, nombre, descripción y, si hace falta, `"bold": true` para pintar el icono en negrita.
 
 | Id | Icono | Color | Negrita | Duración |
 | --- | --- | --- | --- | --- |
@@ -110,7 +110,24 @@ Un jugador puede llevar varias. Se dibujan después del icono de prank, en el or
 | `filantropia` | ❤ | `#AA0000` | no | permanente |
 | `leyenda` | ★ | `#FFAA00` | sí | permanente |
 
+`filantropia` es un ❤ rojo, sin negrita y permanente. Al pasar el cursor: «Otorgado a quienes hayan donado su tiempo para cumplir un encargo.» `leyenda` es una ★ dorada, en negrita y permanente. Al pasar el cursor: «Jugador legendario de Starlight y Redstorm. Su historia ya forma parte del mapa.»
+
 Para añadir otra medalla basta con una entrada nueva en `medals` y reiniciar (o volver a generar la clave si faltaba: al arrancar se rellenan las medallas por defecto que no estén).
+
+Cada jugador decide qué medallas se ven:
+
+```text
+/medallas
+/medallas mostrar <medalla> [posición]
+/medallas ocultar <medalla>
+/medallas orden <m1> [m2] [m3]
+/medallas ocultar-todas
+/medallas mostrar-todas
+```
+
+`/medallas` lista las propias, con la posición de las visibles. Una medalla nueva se muestra sola si aún hay hueco (menos de 3 visibles y no está activo «ocultar todas»). Si ya hay 3, el comando responde que hay que ocultar una antes. `mostrar-todas` vuelve a enseñar hasta 3, en el orden en que se concedieron. Ocultarlas no las quita: `/medalla quitar` sí.
+
+El mismo ajuste está en el Medallero de `/perfil`: cada medalla tiene mostrar/ocultar y las posiciones 1, 2 y 3, más «Ocultar todas».
 
 ## Dónde se ven
 
@@ -119,7 +136,7 @@ flowchart LR
   cabeza[Cabeza, solo chat] --> orden
   rango[Prefijo del equipo] --> orden
   nombre[Nombre] --> orden
-  insignias["Espacio + ☠+ y medallas"] --> orden
+  insignias["Espacio + ☠+ y medallas visibles"] --> orden
   sufijo[Sufijo del equipo] --> orden
   orden[Orden visible] --> chat[Chat]
   orden --> tab[Lista TAB]
@@ -128,7 +145,7 @@ flowchart LR
 
 Ejemplo de chat: `<cabeza [Admin] jeftezmont ☠+ ✪ ❤ { }>`. En la lista y en el nametag es igual, sin la cabeza: `[Admin] jeftezmont ☠+ ✪ ❤ { }`. El `+` va pegado a la calavera y usa su color. Si está activo, el texto al pasar el cursor añade «+ PvP activado: puede matarse con otros miembros que tengan +.».
 
-- **Chat.** La cabeza (componente `object` / `player`, el de 1.21.9+) va la primera. Después el prefijo del equipo, el nombre, un espacio, el icono del nivel y las medallas separadas por espacios. Se añade al nombre decorativo del tipo de chat, no al cuerpo firmado, así que el chat seguro sigue siendo válido.
+- **Chat.** La cabeza (componente `object` / `player`, el de 1.21.9+) va la primera. Después el prefijo del equipo, el nombre, un espacio, el icono del nivel y solo las medallas visibles, en el orden elegido, separadas por espacios. Se añade al nombre decorativo del tipo de chat, no al cuerpo firmado, así que el chat seguro sigue siendo válido.
 - **TAB y nametag.** El prefijo del equipo de presentación es el prefijo vanilla (el rango). Las insignias van en el sufijo, después del nombre, y a continuación se conserva el sufijo vanilla si lo había. El equipo original no se reescribe. El color, la visibilidad y el fuego amigo se copian. Si dos jugadores comparten equipo vanilla pero distintas insignias, el fuego amigo del equipo original se sigue respetando. La colisión entre esos subgrupos puede no coincidir con la del equipo original, porque en vanilla la colisión es por equipo.
 - Al pasar el cursor por un icono se ve el nombre en su color y, debajo, la descripción.
 
@@ -163,8 +180,20 @@ La cabeza se puede apagar con `"chatHead": false`. En el chat solo se decora el 
 - `pvpToggleCooldownSeconds`: espera entre cambios propios del `+` (60).
 - `pvpCombatTagSeconds`: tiempo tras un golpe de jugador en el que no se puede quitar el `+` (15).
 - `levelLockDays`: días de bloqueo tras un autocambio de nivel (7).
+- `maxVisibleMedals`: cuántas medallas se dibujan a la vez (3).
+- `profileNotesMaxLength`: máximo de caracteres de las notas del perfil (256).
 - `levels`: nombre, icono, color `#RRGGBB` y descripción de cada nivel. Los cinco ids son fijos porque el PvP pacífico depende de `sin_pranks`.
 - `medals`: medallas. Campos: `name`, `icon`, `color`, `bold`, `description`.
+
+## Perfil
+
+`/perfil` abre un diálogo de vanilla (los de 1.21.6+, sin mod en el cliente) titulado **Editando tu perfil**, en amarillo. Arriba, solo lectura: Base, Portal y el Nivel de Pranks (☠ o ☠+ con su color y el texto al pasar el cursor). Debajo: Notas (varias líneas, máximo `profileNotesMaxLength`), Cumpleaños (día/mes, por ejemplo `03/11`) y la casilla «Compartir ubicación», marcada por defecto.
+
+Los botones: Marcar base (bloque y dimensión actuales), Eliminar base, Marcar portal, Eliminar portal, Cambiar nivel de pranks, Medallero, Hecho y Cancelar. Hecho y el resto de acciones envían las casillas al servidor con un click personalizado (`starlight_core:perfil`). El texto se limpia: se quitan `§` y los caracteres de control, salvo el salto de línea. Un cumpleaños que no sea `dd/mm` no se guarda y el diálogo avisa. Cancelar cierra sin guardar.
+
+Cambiar nivel abre otro diálogo con los niveles y las mismas reglas que `/prank nivel`, incluido el mensaje de los 7 días. Ahí también está el `+`, con la espera y el combate de `/prank pvp`. El Medallero lista las medallas que tienes, con mostrar/ocultar, la posición 1/2/3 y «Ocultar todas».
+
+`/perfil ver` y `/perfil ver <nick>` abren **Perfil de &lt;nick&gt;**, en aguamarina: cumpleaños, notas, base y portal (solo si comparte la ubicación, o si quien mira es operador), el rango (el prefijo del equipo, con su color) y el medallero (el icono de prank y las medallas visibles; un operador ve también las ocultas). El autocompletado incluye a quien está conectado y a quien ya tiene datos. Funciona con el jugador desconectado. Si el diálogo no se puede abrir, o el comando lo usa la consola, el mismo texto sale en el chat. Base, portal, notas, cumpleaños, si se comparte la ubicación y qué medallas se ven quedan en los datos del mundo, por UUID.
 
 ## English
 
@@ -174,7 +203,7 @@ It runs on ISNOM's Minecraft servers, Starlight and Redstorm, and it is free for
 
 If it's useful, please ⭐ star the repo, it really helps us.
 
-Each player has one prank level, default **Sin pranks**, and any number of medals. Everywhere the order is team prefix, name, one space, prank icon with an optional `+` stuck to it, then medals. Chat also puts the player head first. Any existing team suffix stays after the medals. Player damage (melee, projectiles, tridents, and other player-caused hits) lands only when both players have `+`. **Sin pranks** can never have `+`. A blocked hit tells the attacker on the action bar.
+Each player has one prank level, default **Sin pranks**, and any number of medals. Everywhere the order is team prefix, name, one space, prank icon with an optional `+` stuck to it, then the visible medals (at most `maxVisibleMedals`, default 3) in the order that player chose. Chat also puts the player head first. Any existing team suffix stays after the medals. Player damage (melee, projectiles, tridents, and other player-caused hits) lands only when both players have `+`. **Sin pranks** can never have `+`. A blocked hit tells the attacker on the action bar.
 
 `/prank nivel <level>` changes your own level. The first change is immediate; after that the level is locked for 7 days (`levelLockDays`). `/prank` with no arguments shows the level, the `+` state, and when it can change again. `/prank set` does not touch that lock; `/prank set <player> <level> reiniciar` starts it over and `/prank unlock <player>` clears it.
 
@@ -188,11 +217,11 @@ Use Java 25, Fabric Loader 0.20.1, Fabric API `0.169.0+26.3`, Loom `1.19-SNAPSHO
 ./gradlew build
 ```
 
-Put `build/libs/starlight_core-1.0.0.jar` and Fabric API in the server `mods/` folder. Nothing goes on the client. Player data is stored by UUID in the world save.
+Put `build/libs/starlight_core-1.1.0.jar` and Fabric API in the server `mods/` folder. Nothing goes on the client. Player data is stored by UUID in the world save.
 
 ### Commands
 
-Anyone can run `/prank` to see their own level. The other commands need operator level 2 (gamemasters) or the Fabric permission node in the table above.
+Anyone can run `/prank`, `/prank nivel`, `/prank pvp on|off`, `/perfil`, `/perfil ver` and `/medallas` for themselves. Operator level 2 (gamemasters), or the Fabric permission node, is required for `/prank set`, `/prank unlock`, `/prank get`, `/prank list`, `/prank pvp <player>` and `/medalla`.
 
 Levels: `sin_pranks`, `basicas`, `intermedias`, `elite`, `extremas`. Tab completion covers levels and medal ids.
 
@@ -211,7 +240,13 @@ Duration examples: `7d`, `12h`, `1d12h`. Omit it for a permanent medal. Give the
 /medalla dar <player> configurador
 ```
 
-`configurador` is aqua `#55FFFF`, icon `{ }` (braces with a space), bold, permanent. `serendipia` is the gold ✪ medal and can expire. `filantropia` is a red ❤. `leyenda` is a gold ★ and its icon is bold. Add later medals in `config/starlight_core.json` with `icon`, `color`, `name`, `description`, and optional `bold`.
+`configurador` is aqua `#55FFFF`, icon `{ }` (braces with a space), bold, permanent. `serendipia` is the gold ✪ medal and can expire. `filantropia` is a red ❤, not bold, permanent, with the hover text “Otorgado a quienes hayan donado su tiempo para cumplir un encargo.” `leyenda` is a gold `#FFAA00` ★, bold, permanent, with the hover text “Jugador legendario de Starlight y Redstorm. Su historia ya forma parte del mapa.” Add later medals in `config/starlight_core.json` with `icon`, `color`, `name`, `description`, and optional `bold`. Missing default medals are filled in on startup.
+
+Players choose which medals show, up to 3, in their own order. The others stay owned but hidden. `/medallas` lists that. `/medallas mostrar <medal> [position]`, `/medallas ocultar <medal>`, `/medallas orden <m1> [m2] [m3]`, `/medallas ocultar-todas` and `/medallas mostrar-todas` change it. A newly granted medal is shown automatically when fewer than 3 are visible and “hide all” is off. Chat, tab and the nametag use only that visible list.
+
+`/perfil` opens the vanilla dialog **Editando tu perfil** (yellow). Read-only rows: base, portal, and the prank level (colored ☠ or ☠+, with hover). Inputs: notes (multiline, `profileNotesMaxLength`, default 256), birthday (`dd/mm`), and “Compartir ubicación” (on by default). Buttons mark or clear the base and the portal, open the prank-level picker (same rules as `/prank nivel`, including the 7-day lock) with the `+` toggle (same rules as `/prank pvp`), open the medal case, save (Hecho) or cancel. Hecho sends the inputs to the server as a custom click (`starlight_core:perfil`). Text is sanitized (section signs and control characters are removed; newlines in notes stay). An invalid birthday is rejected.
+
+`/perfil ver` and `/perfil ver <nick>` open the read-only dialog **Perfil de &lt;nick&gt;** (aqua): birthday, notes, base and portal when the player shares their location or the viewer is an operator, the team prefix in its own color, and the medal row (prank icon plus visible medals; operators also see hidden ones). Names tab-complete, including offline players stored on the server. If a dialog cannot be shown, the same text is sent in chat. Notes, birthday, sharing, base, portal and medal visibility are stored with the rest of the player data.
 
 ### Accounts, EasyAuth, and skins
 

@@ -54,18 +54,28 @@ public final class MedalDisplay {
 		if (!owns(player, medalId, now)) {
 			return "No tienes la medalla «" + medalId + "».";
 		}
-		materialize(player, now);
-		player.hideAllMedals = false;
-		player.visibleMedals.removeIf(medalId::equals);
 		int max = StarlightConfig.get().maxVisibleMedals();
-		if (player.visibleMedals.size() >= max) {
+		if (position != null && position > max) {
+			return "Solo puedes mostrar " + max + " medallas. La posición tiene que estar entre 1 y " + max + ".";
+		}
+		if (player.hideAllMedals) {
+			player.hideAllMedals = false;
+			player.visibleMedals.clear();
+			player.medalVisibilitySet = true;
+		} else {
+			materialize(player, now);
+		}
+		boolean already = player.visibleMedals.removeIf(medalId::equals);
+		if (!already && player.visibleMedals.size() >= max) {
 			return "Solo puedes mostrar " + max + " medallas. Oculta una antes.";
 		}
 		int index = player.visibleMedals.size();
 		if (position != null) {
-			index = Math.max(1, Math.min(position, player.visibleMedals.size() + 1)) - 1;
+			index = Math.min(Math.max(1, position), player.visibleMedals.size() + 1) - 1;
 		}
 		player.visibleMedals.add(index, medalId);
+		player.hideAllMedals = false;
+		player.medalVisibilitySet = true;
 		return null;
 	}
 
@@ -83,6 +93,9 @@ public final class MedalDisplay {
 		if (ids.size() > max) {
 			return "Solo puedes mostrar " + max + " medallas.";
 		}
+		if (ids.stream().distinct().count() != ids.size()) {
+			return "No repitas medallas en el orden.";
+		}
 		for (String id : ids) {
 			if (!owns(player, id, now)) {
 				return "No tienes la medalla «" + id + "».";
@@ -98,6 +111,7 @@ public final class MedalDisplay {
 	public static void hideAll(StoredPlayer player) {
 		player.hideAllMedals = true;
 		player.medalVisibilitySet = true;
+		player.visibleMedals.clear();
 	}
 
 	public static void showAll(StoredPlayer player, long now) {

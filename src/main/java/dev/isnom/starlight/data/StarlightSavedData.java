@@ -147,6 +147,56 @@ public final class StarlightSavedData extends SavedData {
 		}
 	}
 
+	public void saveProfile(UUID id, String name, String notes, String birthday, boolean shareLocation) {
+		StoredPlayer player = getOrCreate(id);
+		if (name != null && !name.isBlank()) {
+			player.name = name;
+		}
+		player.notes = notes == null ? "" : notes;
+		player.birthday = birthday == null ? "" : birthday;
+		player.shareLocation = shareLocation;
+		setDirty();
+	}
+
+	public void setBase(UUID id, String name, SavedSpot spot) {
+		setSpot(id, name, false, spot);
+	}
+
+	public void setPortal(UUID id, String name, SavedSpot spot) {
+		setSpot(id, name, true, spot);
+	}
+
+	public void clearBase(UUID id) {
+		StoredPlayer player = players.get(id);
+		if (player == null || player.base == null) {
+			return;
+		}
+		player.base = null;
+		setDirty();
+	}
+
+	public void clearPortal(UUID id) {
+		StoredPlayer player = players.get(id);
+		if (player == null || player.portal == null) {
+			return;
+		}
+		player.portal = null;
+		setDirty();
+	}
+
+	private void setSpot(UUID id, String name, boolean portal, SavedSpot spot) {
+		StoredPlayer player = getOrCreate(id);
+		if (name != null && !name.isBlank()) {
+			player.name = name;
+		}
+		if (portal) {
+			player.portal = spot;
+		} else {
+			player.base = spot;
+		}
+		setDirty();
+	}
+
 	public void clearLevelLock(UUID id) {
 		StoredPlayer player = players.get(id);
 		if (player == null || player.levelChangedAt == 0L) {
