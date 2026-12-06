@@ -60,7 +60,11 @@ public final class DurationParser {
 			builder.append(minutes).append("m ");
 		}
 		builder.append(seconds).append("s");
-		return builder.toString().trim();
+		String text = builder.toString().trim();
+		while (text.contains(" ") && (text.endsWith(" 0s") || text.endsWith(" 0m") || text.endsWith(" 0h"))) {
+			text = text.substring(0, text.lastIndexOf(' '));
+		}
+		return text;
 	}
 
 	private static long unit(String group, long multiplier) {

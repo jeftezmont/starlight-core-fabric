@@ -80,6 +80,78 @@ public final class StarlightSavedData extends SavedData {
 			player.name = name;
 		}
 		player.level = level;
+		if (PrankLevels.SIN_PRANKS.equals(level)) {
+			player.pvpPlus = false;
+		}
+		setDirty();
+	}
+
+	public boolean pvpPlus(UUID id) {
+		StoredPlayer player = players.get(id);
+		return player != null && player.pvpPlus && !PrankLevels.SIN_PRANKS.equals(level(id));
+	}
+
+	public void setPvpPlus(UUID id, String name, boolean enabled) {
+		StoredPlayer player = getOrCreate(id);
+		if (name != null && !name.isBlank()) {
+			player.name = name;
+		}
+		player.pvpPlus = enabled && !PrankLevels.SIN_PRANKS.equals(level(id));
+		setDirty();
+	}
+
+	public long levelChangedAt(UUID id) {
+		StoredPlayer player = players.get(id);
+		return player == null ? 0L : player.levelChangedAt;
+	}
+
+	public long levelLockRemainingMillis(UUID id, long now) {
+		long changedAt = levelChangedAt(id);
+		if (changedAt <= 0L) {
+			return 0L;
+		}
+		long window = StarlightConfig.get().levelLockDays() * 86_400_000L;
+		return Math.max(0L, changedAt + window - now);
+	}
+
+	public enum SelfLevelResult {
+		OK,
+		UNKNOWN,
+		SAME,
+		LOCKED
+	}
+
+	public SelfLevelResult selfSetLevel(UUID id, String name, String level, long now) {
+		if (!StarlightConfig.get().levels.containsKey(level)) {
+			return SelfLevelResult.UNKNOWN;
+		}
+		if (level.equals(this.level(id))) {
+			return SelfLevelResult.SAME;
+		}
+		long remaining = levelLockRemainingMillis(id, now);
+		if (remaining > 0L) {
+			return SelfLevelResult.LOCKED;
+		}
+		setLevel(id, name, level);
+		getOrCreate(id).levelChangedAt = now;
+		setDirty();
+		return SelfLevelResult.OK;
+	}
+
+	public void setLevel(UUID id, String name, String level, boolean restartLock) {
+		setLevel(id, name, level);
+		if (restartLock) {
+			getOrCreate(id).levelChangedAt = System.currentTimeMillis();
+			setDirty();
+		}
+	}
+
+	public void clearLevelLock(UUID id) {
+		StoredPlayer player = players.get(id);
+		if (player == null || player.levelChangedAt == 0L) {
+			return;
+		}
+		player.levelChangedAt = 0L;
 		setDirty();
 	}
 

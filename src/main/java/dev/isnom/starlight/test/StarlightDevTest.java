@@ -16,6 +16,7 @@ import dev.isnom.starlight.data.StarlightSavedData;
 import dev.isnom.starlight.data.StoredPlayer;
 import dev.isnom.starlight.display.DisplayTeams;
 import dev.isnom.starlight.pvp.PvpGuard;
+import dev.isnom.starlight.pvp.PvpToggle;
 import dev.isnom.starlight.prank.PrankLevels;
 import dev.isnom.starlight.text.BadgeRenderer;
 import dev.isnom.starlight.text.ChatDecoration;
@@ -81,6 +82,12 @@ public final class StarlightDevTest {
 		check(json.contains("api.minetools.eu"), "proveedor MineTools");
 		check(json.contains("api.ashcon.app"), "proveedor Ashcon");
 		check(EasyAuthGate.allowsBadges(null), "sin EasyAuth las insignias se muestran");
+		check(json.contains("\"filantropia\""), "la config incluye filantropia");
+		check(json.contains("Filantropía"), "nombre Filantropía");
+		check(json.contains("❤") || json.contains("\\u2764"), "icono corazón");
+		check(json.contains("#AA0000"), "color de filantropia");
+		check(json.contains("\"levelLockDays\": 7"), "bloqueo de nivel de 7 días");
+		check(json.contains("\"pvpToggleCooldownSeconds\": 60"), "cooldown de pvp");
 		check(json.contains("\"configurador\""), "la config incluye configurador");
 		check(json.contains("{ }"), "el icono del configurador es { }");
 		check(json.contains("\"bold\": true"), "el configurador tiene bold");
@@ -94,10 +101,10 @@ public final class StarlightDevTest {
 		check(DurationParser.parseMillis("12h").orElse(0L) == 12L * 3_600_000L, "12h");
 		check(DurationParser.parseMillis("1d2h30m5s").isPresent(), "combinación");
 		check(DurationParser.parseMillis("7").isEmpty(), "duración inválida");
-		check(PvpGuard.blocksPvp(true, false, false), "sin pranks no daña");
-		check(PvpGuard.blocksPvp(false, true, false), "sin pranks no recibe");
-		check(!PvpGuard.blocksPvp(false, false, false), "otros niveles tienen PvP");
-		check(!PvpGuard.blocksPvp(true, true, true), "el daño propio no se bloquea");
+		check(PvpGuard.blocksPvp(false, false, false), "sin + no hay PvP");
+		check(PvpGuard.blocksPvp(true, false, false), "hace falta + en los dos");
+		check(!PvpGuard.blocksPvp(true, true, false), "los dos con + pueden pelear");
+		check(!PvpGuard.blocksPvp(false, false, true), "el daño propio no se bloquea");
 
 		server.services().nameToIdCache().add(new NameAndId(PLAYER_ID, PLAYER_NAME));
 		runCommand(server, "prank list");
@@ -121,7 +128,10 @@ public final class StarlightDevTest {
 		check(data.players().get(PLAYER_ID).medal("serendipia").isEmpty(), "serendipia retirada");
 		check(data.players().get(PLAYER_ID).medal("configurador").isPresent(), "configurador se mantiene");
 
-		MutableComponent badges = BadgeRenderer.badges(PrankLevels.EXTREMAS, java.util.List.of(new MedalGrant("configurador", Optional.empty()), new MedalGrant("serendipia", Optional.of(System.currentTimeMillis() + 1000))));
+		MutableComponent badges = BadgeRenderer.badges(PrankLevels.EXTREMAS, true, java.util.List.of(new MedalGrant("configurador", Optional.empty()), new MedalGrant("serendipia", Optional.of(System.currentTimeMillis() + 1000))));
+		check(badges.getString().contains("☠+") && !badges.getString().contains("☠ +"), "el + va pegado a la calavera");
+		HoverEvent plusHover = find(badges, "☠+").getStyle().getHoverEvent();
+		check(plusHover instanceof HoverEvent.ShowText && ((HoverEvent.ShowText) plusHover).value().getString().contains("+ PvP activado"), "el hover del nivel explica el +");
 		Component configuradorIcon = find(badges, "{ }");
 		check(configuradorIcon != null && configuradorIcon.getStyle().isBold(), "icono configurador en negrita");
 		check(configuradorIcon.getStyle().getColor() != null && configuradorIcon.getStyle().getColor().getValue() == 0x55FFFF, "color del icono");
@@ -191,6 +201,37 @@ public final class StarlightDevTest {
 		check(saved, "datos guardados en el mundo: " + dataDir);
 		StoredPlayer stored = data.players().get(PLAYER_ID);
 		check(stored != null && PrankLevels.ELITE.equals(stored.level), "el nivel sigue en el estado persistente");
+
+		runCommand(server, "medalla dar TestPlayer filantropia");
+		check(data.players().get(PLAYER_ID).medal("filantropia").orElseThrow().permanent(), "filantropia permanente");
+		runCommand(server, "prank pvp TestPlayer on");
+		check(data.pvpPlus(PLAYER_ID), "el operador activa +");
+		runCommand(server, "prank set TestPlayer sin_pranks");
+		check(!data.pvpPlus(PLAYER_ID), "sin pranks quita el +");
+		check(PvpToggle.trySet(server, PLAYER_ID, PLAYER_NAME, true, true) == PvpToggle.Result.NEEDS_LEVEL, "sin pranks no puede llevar +");
+		runCommand(server, "prank set TestPlayer elite");
+		check(PvpToggle.trySet(server, PLAYER_ID, PLAYER_NAME, true, false) == PvpToggle.Result.OK, "autocambio de +");
+		check(PvpToggle.trySet(server, PLAYER_ID, PLAYER_NAME, false, false) == PvpToggle.Result.COOLDOWN, "cooldown de autocambio");
+		check(PvpToggle.trySet(server, PLAYER_ID, PLAYER_NAME, false, true) == PvpToggle.Result.OK, "el operador ignora el cooldown");
+		PvpGuard.tagCombat(PLAYER_ID);
+		data.setPvpPlus(PLAYER_ID, PLAYER_NAME, true);
+		check(PvpToggle.trySet(server, PLAYER_ID, PLAYER_NAME, false, false) == PvpToggle.Result.COMBAT || PvpToggle.trySet(server, PLAYER_ID, PLAYER_NAME, false, false) == PvpToggle.Result.COOLDOWN, "el combate o el cooldown impiden quitar +");
+		check(PvpToggle.trySet(server, PLAYER_ID, PLAYER_NAME, false, true) == PvpToggle.Result.OK, "el operador ignora el combate");
+
+		long now = System.currentTimeMillis();
+		check(data.selfSetLevel(PLAYER_ID, PLAYER_NAME, PrankLevels.BASICAS, now) == StarlightSavedData.SelfLevelResult.OK, "el primer autocambio de nivel es libre");
+		check(data.pvpPlus(PLAYER_ID) || !PrankLevels.SIN_PRANKS.equals(data.level(PLAYER_ID)), "sigue en un nivel con pranks");
+		check(data.selfSetLevel(PLAYER_ID, PLAYER_NAME, PrankLevels.ELITE, now) == StarlightSavedData.SelfLevelResult.LOCKED, "el autocambio queda bloqueado");
+		long stamp = data.levelChangedAt(PLAYER_ID);
+		runCommand(server, "prank set TestPlayer intermedias");
+		check(data.levelChangedAt(PLAYER_ID) == stamp, "el set de operador no reinicia el bloqueo");
+		runCommand(server, "prank unlock TestPlayer");
+		check(data.levelChangedAt(PLAYER_ID) == 0L, "unlock quita el bloqueo");
+		check(data.selfSetLevel(PLAYER_ID, PLAYER_NAME, PrankLevels.SIN_PRANKS, now) == StarlightSavedData.SelfLevelResult.OK, "puede volver a sin pranks");
+		check(!data.pvpPlus(PLAYER_ID), "volver a sin pranks quita el +");
+		runCommand(server, "prank set TestPlayer elite reiniciar");
+		check(data.levelChangedAt(PLAYER_ID) > 0L, "reiniciar empieza el bloqueo");
+		check(data.levelLockRemainingMillis(PLAYER_ID, System.currentTimeMillis()) > 6L * 86_400_000L, "quedan casi 7 días");
 	}
 
 	private static Component find(Component root, String text) {

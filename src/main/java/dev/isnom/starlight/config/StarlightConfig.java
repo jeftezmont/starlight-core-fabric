@@ -16,13 +16,17 @@ import java.util.Map;
 
 public final class StarlightConfig {
 	public static final String DEFAULT_BRAND = "&6&lStarlight Core (ISNOM) 26.3&r";
-	public static final String DEFAULT_PVP_MESSAGE = "El PvP está bloqueado: un jugador con nivel Sin pranks no puede hacer ni recibir daño de otros jugadores.";
+	public static final String DEFAULT_PVP_MESSAGE = "El PvP solo está activo entre jugadores con + en su nivel de pranks.";
+	private static final String PREVIOUS_PVP_MESSAGE = "El PvP está bloqueado: un jugador con nivel Sin pranks no puede hacer ni recibir daño de otros jugadores.";
 
 	private static final Gson GSON = new GsonBuilder().setPrettyPrinting().disableHtmlEscaping().create();
 	private static StarlightConfig instance = defaults();
 
 	public String brand = DEFAULT_BRAND;
 	public String pvpBlockedMessage = DEFAULT_PVP_MESSAGE;
+	public Integer pvpToggleCooldownSeconds = 60;
+	public Integer pvpCombatTagSeconds = 15;
+	public Integer levelLockDays = 7;
 	public Boolean chatHead = Boolean.TRUE;
 	public SkinFetchConfig skinFetch = SkinFetchConfig.createDefault();
 	public Map<String, LevelEntry> levels = new LinkedHashMap<>();
@@ -57,8 +61,20 @@ public final class StarlightConfig {
 			loaded.brand = DEFAULT_BRAND;
 			rewrite = true;
 		}
-		if (loaded.pvpBlockedMessage == null || loaded.pvpBlockedMessage.isBlank()) {
+		if (loaded.pvpBlockedMessage == null || loaded.pvpBlockedMessage.isBlank() || PREVIOUS_PVP_MESSAGE.equals(loaded.pvpBlockedMessage)) {
 			loaded.pvpBlockedMessage = DEFAULT_PVP_MESSAGE;
+			rewrite = true;
+		}
+		if (loaded.pvpToggleCooldownSeconds == null) {
+			loaded.pvpToggleCooldownSeconds = 60;
+			rewrite = true;
+		}
+		if (loaded.pvpCombatTagSeconds == null) {
+			loaded.pvpCombatTagSeconds = 15;
+			rewrite = true;
+		}
+		if (loaded.levelLockDays == null) {
+			loaded.levelLockDays = 7;
 			rewrite = true;
 		}
 		if (loaded.levels == null) {
@@ -136,6 +152,18 @@ public final class StarlightConfig {
 
 	public String pvpBlockedMessage() {
 		return pvpBlockedMessage == null || pvpBlockedMessage.isBlank() ? DEFAULT_PVP_MESSAGE : pvpBlockedMessage;
+	}
+
+	public int pvpToggleCooldownSeconds() {
+		return pvpToggleCooldownSeconds == null ? 60 : Math.max(0, pvpToggleCooldownSeconds);
+	}
+
+	public int pvpCombatTagSeconds() {
+		return pvpCombatTagSeconds == null ? 15 : Math.max(0, pvpCombatTagSeconds);
+	}
+
+	public int levelLockDays() {
+		return levelLockDays == null ? 7 : Math.max(0, levelLockDays);
 	}
 
 	public LevelEntry level(String id) {
@@ -237,6 +265,13 @@ public final class StarlightConfig {
 			"#55FFFF",
 			true,
 			"Armó y mantiene este servidor de Minecraft: mods, reglas y todo lo que pasa tras bambalinas."
+		));
+		config.medals.put("filantropia", new MedalEntry(
+			"Filantropía",
+			"\u2764",
+			"#AA0000",
+			false,
+			"Otorgado a quienes hayan donado su tiempo para cumplir un encargo."
 		));
 		return config;
 	}

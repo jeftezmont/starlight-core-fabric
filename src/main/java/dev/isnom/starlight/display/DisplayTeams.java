@@ -127,7 +127,8 @@ public final class DisplayTeams {
 		}
 		StoredPlayer stored = data.players().get(player.getUUID());
 		String level = data.level(player.getUUID());
-		MutableComponent badges = BadgeRenderer.badges(level, stored == null ? java.util.List.of() : stored.medals.stream().filter(medal -> !medal.expired(System.currentTimeMillis())).toList());
+		boolean pvpPlus = data.pvpPlus(player.getUUID());
+		MutableComponent badges = BadgeRenderer.badges(level, pvpPlus, stored == null ? java.util.List.of() : stored.medals.stream().filter(medal -> !medal.expired(System.currentTimeMillis())).toList());
 		String teamName = teamName(logicalName, level, stored);
 		updating = true;
 		try {
@@ -230,7 +231,7 @@ public final class DisplayTeams {
 				}
 			}
 		}
-		String key = (logicalName == null ? "" : logicalName) + "#" + (level == null ? PrankLevels.SIN_PRANKS : level) + "#" + medals;
+		String key = (logicalName == null ? "" : logicalName) + "#" + (level == null ? PrankLevels.SIN_PRANKS : level) + "#" + (stored != null && stored.pvpPlus ? "+" : "-") + "#" + medals;
 		String hex = UUID.nameUUIDFromBytes(key.getBytes(StandardCharsets.UTF_8)).toString().replace("-", "");
 		return TEAM_PREFIX + hex;
 	}

@@ -24,7 +24,7 @@ public final class BadgeRenderer {
 		return Component.object(new PlayerSprite(ResolvableProfile.createResolved(profile), true));
 	}
 
-	public static MutableComponent badges(String levelId, List<MedalGrant> medals) {
+	public static MutableComponent badges(String levelId, boolean pvpPlus, List<MedalGrant> medals) {
 		StarlightConfig config = StarlightConfig.get();
 		MutableComponent row = Component.empty();
 		LevelEntry level = config.level(levelId);
@@ -32,7 +32,13 @@ public final class BadgeRenderer {
 			level = config.level(PrankLevels.SIN_PRANKS);
 		}
 		if (level != null) {
-			row.append(icon(level.icon, level.name, StarlightConfig.color(level.color, 0xFFFFFF), false, level.description));
+			boolean plus = pvpPlus && levelId != null && !PrankLevels.SIN_PRANKS.equals(levelId);
+			String glyph = level.icon + (plus ? "+" : "");
+			String description = level.description == null ? "" : level.description;
+			if (plus) {
+				description = description + "\n+ PvP activado: puede matarse con otros miembros que tengan +.";
+			}
+			row.append(icon(glyph, level.name, StarlightConfig.color(level.color, 0xFFFFFF), false, description));
 		}
 		if (medals != null) {
 			for (MedalGrant grant : medals) {
@@ -50,7 +56,8 @@ public final class BadgeRenderer {
 	public static MutableComponent badges(StoredPlayer player, long now) {
 		String level = player == null || player.level == null ? PrankLevels.SIN_PRANKS : player.level;
 		List<MedalGrant> medals = player == null ? List.of() : player.medals.stream().filter(medal -> !medal.expired(now)).toList();
-		return badges(level, medals);
+		boolean plus = player != null && player.pvpPlus;
+		return badges(level, plus, medals);
 	}
 
 	public static MutableComponent icon(String glyph, String name, int color, boolean bold, String description) {

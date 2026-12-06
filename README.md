@@ -52,13 +52,17 @@ Acepta la EULA en `run/eula.txt` la primera vez. `STARLIGHT_TEST=1 ./gradlew run
 
 ## Comandos
 
-`/prank` sin argumentos lo puede usar cualquier jugador y muestra su propio nivel. El resto pide nivel de operador 2 (gamemasters) o el permiso de Fabric correspondiente.
+`/prank` sin argumentos lo puede usar cualquier jugador y muestra su nivel, si tiene `+` y cuándo puede cambiarlo. El resto de comandos de administración pide nivel de operador 2 (gamemasters) o el permiso de Fabric correspondiente.
 
 | Comando | Permiso | Qué hace |
 | --- | --- | --- |
 | `/prank` | cualquiera | Muestra tu nivel. |
-| `/prank set <jugador> <nivel>` | `starlight_core:command/prank_set` (op 2) | Asigna el único nivel de ese jugador. |
-| `/prank get <jugador>` | `starlight_core:command/prank_get` (op 2) | Consulta nivel y medallas. |
+| `/prank nivel <nivel>` | cualquiera | Cambia tu nivel. El primero es libre; luego hay un bloqueo de 7 días. |
+| `/prank pvp on\|off` | cualquiera | Activa o quita tu `+`. Sin pranks no puede. Respeta la espera y el combate. |
+| `/prank pvp <jugador> on\|off` | `starlight_core:command/prank_pvp_others` (op 2) | Igual, para otro jugador, sin esperas. |
+| `/prank set <jugador> <nivel> [reiniciar]` | `starlight_core:command/prank_set` (op 2) | Asigna el nivel. No toca el bloqueo salvo con `reiniciar`. |
+| `/prank unlock <jugador>` | `starlight_core:command/prank_unlock` (op 2) | Quita el bloqueo de autocambio. |
+| `/prank get <jugador>` | `starlight_core:command/prank_get` (op 2) | Consulta nivel, `+` y medallas. |
 | `/prank list` | `starlight_core:command/prank_list` (op 2) | Lista los niveles conocidos. |
 | `/medalla dar <jugador> <medalla> [duración]` | `starlight_core:command/medalla` (op 2) | Entrega una medalla. Sin duración, es permanente. |
 | `/medalla quitar <jugador> <medalla>` | el mismo | La retira. |
@@ -89,9 +93,11 @@ El icono es siempre ☠. El color y el texto salen al pasar el cursor.
 | `elite` | Pranks de élite | `#FF5555` |
 | `extremas` | Pranks extremas | `#CC33CC` |
 
-**Sin pranks** no puede dañar a otros jugadores ni recibir daño de ellos. Eso incluye golpes, proyectiles, tridentes y otras fuentes cuyo causante es un jugador. El daño de criaturas y el daño propio siguen igual. Si un golpe se bloquea, quien pega ve un mensaje en la actionbar.
+El daño entre jugadores (golpes, proyectiles, tridentes y otras fuentes cuyo causante es un jugador) solo pasa si **los dos** tienen el modificador `+`. Si no, se bloquea y quien pega ve un mensaje en la actionbar. El daño de criaturas y el daño propio siguen igual. **Sin pranks** no puede llevar `+`.
 
-Los demás niveles usan el PvP de vanilla.
+`/prank pvp on|off` lo usa cada jugador. Hay una espera de 60 segundos entre cambios (`pvpToggleCooldownSeconds`) y no se puede quitar el `+` hasta 15 segundos después de hacer o recibir daño de un jugador (`pvpCombatTagSeconds`). Un operador puede saltarse esas esperas con `/prank pvp <jugador> on|off`.
+
+`/prank nivel <nivel>` cambia el nivel propio. El primer cambio es inmediato; después el nivel queda bloqueado 7 días (`levelLockDays`). `/prank` sin argumentos muestra el nivel, si el `+` está activo y cuándo se puede volver a cambiar. `/prank set` de un operador no toca ese bloqueo; `/prank set <jugador> <nivel> reiniciar` lo empieza de nuevo y `/prank unlock <jugador>` lo quita.
 
 ## Medallas
 
@@ -101,6 +107,7 @@ Un jugador puede llevar varias. Se dibujan después del icono de prank, en el or
 | --- | --- | --- | --- | --- |
 | `serendipia` | ✪ | `#FFAA00` | no | la que indiques al darla |
 | `configurador` | `{ }` | `#55FFFF` | sí | permanente |
+| `filantropia` | ❤ | `#AA0000` | no | permanente |
 
 Para añadir otra medalla basta con una entrada nueva en `medals` y reiniciar (o volver a generar la clave si faltaba: al arrancar se rellenan las medallas por defecto que no estén).
 
@@ -111,14 +118,14 @@ flowchart LR
   cabeza[Cabeza, solo chat] --> orden
   rango[Prefijo del equipo] --> orden
   nombre[Nombre] --> orden
-  insignias["Espacio + ☠ + medallas"] --> orden
+  insignias["Espacio + ☠+ y medallas"] --> orden
   sufijo[Sufijo del equipo] --> orden
   orden[Orden visible] --> chat[Chat]
   orden --> tab[Lista TAB]
   orden --> tag[Nametag]
 ```
 
-Ejemplo de chat: `<cabeza [Admin] jeftezmont ☠ ✪ { }>`. En la lista y en el nametag es igual, sin la cabeza: `[Admin] jeftezmont ☠ ✪ { }`.
+Ejemplo de chat: `<cabeza [Admin] jeftezmont ☠+ ✪ ❤ { }>`. En la lista y en el nametag es igual, sin la cabeza: `[Admin] jeftezmont ☠+ ✪ ❤ { }`. El `+` va pegado a la calavera y usa su color. Si está activo, el texto al pasar el cursor añade «+ PvP activado: puede matarse con otros miembros que tengan +.».
 
 - **Chat.** La cabeza (componente `object` / `player`, el de 1.21.9+) va la primera. Después el prefijo del equipo, el nombre, un espacio, el icono del nivel y las medallas separadas por espacios. Se añade al nombre decorativo del tipo de chat, no al cuerpo firmado, así que el chat seguro sigue siendo válido.
 - **TAB y nametag.** El prefijo del equipo de presentación es el prefijo vanilla (el rango). Las insignias van en el sufijo, después del nombre, y a continuación se conserva el sufijo vanilla si lo había. El equipo original no se reescribe. El color, la visibilidad y el fuego amigo se copian. Si dos jugadores comparten equipo vanilla pero distintas insignias, el fuego amigo del equipo original se sigue respetando. La colisión entre esos subgrupos puede no coincidir con la del equipo original, porque en vanilla la colisión es por equipo.
@@ -152,6 +159,9 @@ La cabeza se puede apagar con `"chatHead": false`. En el chat solo se decora el 
 - `chatHead`: si se antepone la cabeza en el chat.
 - `skinFetch`: `timeoutMillis`, `ttlHours` y `providers`. En las URLs, `{uuid}` es el UUID sin guiones y `{uuid-dashed}` lo lleva con guiones.
 - `pvpBlockedMessage`: texto de la actionbar cuando se bloquea un golpe.
+- `pvpToggleCooldownSeconds`: espera entre cambios propios del `+` (60).
+- `pvpCombatTagSeconds`: tiempo tras un golpe de jugador en el que no se puede quitar el `+` (15).
+- `levelLockDays`: días de bloqueo tras un autocambio de nivel (7).
 - `levels`: nombre, icono, color `#RRGGBB` y descripción de cada nivel. Los cinco ids son fijos porque el PvP pacífico depende de `sin_pranks`.
 - `medals`: medallas. Campos: `name`, `icon`, `color`, `bold`, `description`.
 
@@ -163,7 +173,11 @@ It runs on ISNOM's Minecraft servers, Starlight and Redstorm, and it is free for
 
 If it's useful, please ⭐ star the repo, it really helps us.
 
-Each player has one prank level, default **Sin pranks**, and any number of medals. Everywhere the order is team prefix, name, one space, prank icon, then medals. Chat also puts the player head first. Any existing team suffix stays after the medals. **Sin pranks** players neither deal nor take player-caused damage (melee, projectiles, tridents, and other damage whose source entity is a player). A blocked hit tells the attacker on the action bar.
+Each player has one prank level, default **Sin pranks**, and any number of medals. Everywhere the order is team prefix, name, one space, prank icon with an optional `+` stuck to it, then medals. Chat also puts the player head first. Any existing team suffix stays after the medals. Player damage (melee, projectiles, tridents, and other player-caused hits) lands only when both players have `+`. **Sin pranks** can never have `+`. A blocked hit tells the attacker on the action bar.
+
+`/prank nivel <level>` changes your own level. The first change is immediate; after that the level is locked for 7 days (`levelLockDays`). `/prank` with no arguments shows the level, the `+` state, and when it can change again. `/prank set` does not touch that lock; `/prank set <player> <level> reiniciar` starts it over and `/prank unlock <player>` clears it.
+
+`/prank pvp on|off` toggles your own `+`, with a 60 second cooldown (`pvpToggleCooldownSeconds`) and a 15 second combat tag (`pvpCombatTagSeconds`) that blocks turning it off after you deal or take player damage. Operators bypass both with `/prank pvp <player> on|off`.
 
 ### Build and install
 

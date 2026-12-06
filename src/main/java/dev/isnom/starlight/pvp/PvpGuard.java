@@ -2,7 +2,6 @@ package dev.isnom.starlight.pvp;
 
 import dev.isnom.starlight.config.StarlightConfig;
 import dev.isnom.starlight.data.StarlightSavedData;
-import dev.isnom.starlight.prank.PrankLevels;
 import net.fabricmc.fabric.api.entity.event.v1.ServerLivingEntityEvents;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
@@ -17,6 +16,7 @@ import java.util.UUID;
 
 public final class PvpGuard {
 	private static final Map<UUID, Long> LAST_NOTICE = new HashMap<>();
+	private static final Map<UUID, Long> LAST_COMBAT = new HashMap<>();
 
 	private PvpGuard() {
 	}
@@ -25,11 +25,26 @@ public final class PvpGuard {
 		ServerLivingEntityEvents.ALLOW_DAMAGE.register(PvpGuard::allowDamage);
 	}
 
-	public static boolean blocksPvp(boolean attackerPacifist, boolean victimPacifist, boolean samePlayer) {
+	public static boolean blocksPvp(boolean attackerPlus, boolean victimPlus, boolean samePlayer) {
 		if (samePlayer) {
 			return false;
 		}
-		return attackerPacifist || victimPacifist;
+		return !(attackerPlus && victimPlus);
+	}
+
+	public static void tagCombat(UUID id) {
+		if (id != null) {
+			LAST_COMBAT.put(id, System.currentTimeMillis());
+		}
+	}
+
+	public static long combatRemainingMillis(UUID id) {
+		Long taggedAt = LAST_COMBAT.get(id);
+		if (taggedAt == null) {
+			return 0L;
+		}
+		long window = StarlightConfig.get().pvpCombatTagSeconds() * 1000L;
+		return Math.max(0L, window - (System.currentTimeMillis() - taggedAt));
 	}
 
 	private static boolean allowDamage(net.minecraft.world.entity.LivingEntity entity, DamageSource source, float amount) {
@@ -41,12 +56,13 @@ public final class PvpGuard {
 			return true;
 		}
 		StarlightSavedData data = StarlightSavedData.get(((ServerLevel) victim.level()).getServer());
-		boolean block = blocksPvp(
-			PrankLevels.SIN_PRANKS.equals(data.level(attacker.getUUID())),
-			PrankLevels.SIN_PRANKS.equals(data.level(victim.getUUID())),
-			attacker.getUUID().equals(victim.getUUID())
-		);
+		boolean same = attacker.getUUID().equals(victim.getUUID());
+		boolean block = blocksPvp(data.pvpPlus(attacker.getUUID()), data.pvpPlus(victim.getUUID()), same);
 		if (!block) {
+			if (!same) {
+				tagCombat(attacker.getUUID());
+				tagCombat(victim.getUUID());
+			}
 			return true;
 		}
 		notify(attacker);
