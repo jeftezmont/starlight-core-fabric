@@ -1,0 +1,327 @@
+package dev.isnom.starlight.command;
+
+import com.mojang.brigadier.arguments.StringArgumentType;
+import com.mojang.brigadier.context.CommandContext;
+import com.mojang.brigadier.exceptions.CommandSyntaxException;
+import dev.isnom.starlight.config.LevelEntry;
+import dev.isnom.starlight.config.MedalEntry;
+import dev.isnom.starlight.config.StarlightConfig;
+import dev.isnom.starlight.data.MedalGrant;
+import dev.isnom.starlight.data.StarlightSavedData;
+import dev.isnom.starlight.data.StoredPlayer;
+import dev.isnom.starlight.display.DisplayTeams;
+import dev.isnom.starlight.text.BadgeRenderer;
+import net.fabricmc.fabric.api.command.v2.CommandRegistrationCallback;
+import net.fabricmc.fabric.api.permission.v1.PermissionPredicates;
+import net.minecraft.commands.CommandSourceStack;
+import net.minecraft.commands.Commands;
+import net.minecraft.commands.SharedSuggestionProvider;
+import net.minecraft.commands.arguments.GameProfileArgument;
+import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.MutableComponent;
+import net.minecraft.resources.Identifier;
+import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.server.permissions.PermissionLevel;
+import net.minecraft.server.players.NameAndId;
+
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.List;
+import java.util.OptionalLong;
+import java.util.UUID;
+import java.util.function.Predicate;
+
+public final class StarlightCommands {
+	private StarlightCommands() {
+	}
+
+	public static void register() {
+		CommandRegistrationCallback.EVENT.register((dispatcher, buildContext, selection) -> {
+			dispatcher.register(Commands.literal("prank")
+				.executes(StarlightCommands::ownLevel)
+				.then(Commands.literal("set")
+					.requires(op("command/prank_set"))
+					.then(Commands.argument("jugador", GameProfileArgument.gameProfile())
+						.then(Commands.argument("nivel", StringArgumentType.word())
+							.suggests((context, builder) -> SharedSuggestionProvider.suggest(
+								StarlightConfig.get().levels.keySet(),
+								builder,
+								id -> id,
+								id -> Component.literal(label(StarlightConfig.get().level(id), id))
+							))
+							.executes(StarlightCommands::setLevel))))
+				.then(Commands.literal("get")
+					.requires(op("command/prank_get"))
+					.then(Commands.argument("jugador", GameProfileArgument.gameProfile())
+						.executes(StarlightCommands::getLevel)))
+				.then(Commands.literal("list")
+					.requires(op("command/prank_list"))
+					.executes(StarlightCommands::listLevels)));
+
+			dispatcher.register(Commands.literal("medalla")
+				.requires(op("command/medalla"))
+				.then(Commands.literal("dar")
+					.then(Commands.argument("jugador", GameProfileArgument.gameProfile())
+						.then(Commands.argument("medalla", StringArgumentType.word())
+							.suggests((context, builder) -> SharedSuggestionProvider.suggest(
+								StarlightConfig.get().medals.keySet(),
+								builder,
+								id -> id,
+								id -> Component.literal(label(StarlightConfig.get().medal(id), id))
+							))
+							.executes(context -> giveMedal(context, false))
+							.then(Commands.argument("duracion", StringArgumentType.word())
+								.executes(context -> giveMedal(context, true))))))
+				.then(Commands.literal("quitar")
+					.then(Commands.argument("jugador", GameProfileArgument.gameProfile())
+						.then(Commands.argument("medalla", StringArgumentType.word())
+							.suggests((context, builder) -> SharedSuggestionProvider.suggest(StarlightConfig.get().medals.keySet(), builder))
+							.executes(StarlightCommands::revokeMedal))))
+				.then(Commands.literal("lista")
+					.executes(StarlightCommands::listMedalDefinitions)
+					.then(Commands.argument("jugador", GameProfileArgument.gameProfile())
+						.executes(StarlightCommands::listPlayerMedals))));
+		});
+	}
+
+	private static Predicate<CommandSourceStack> op(String path) {
+		return PermissionPredicates.require(Identifier.fromNamespaceAndPath("starlight_core", path), PermissionLevel.GAMEMASTERS);
+	}
+
+	private static int ownLevel(CommandContext<CommandSourceStack> context) {
+		ServerPlayer player = context.getSource().getPlayer();
+		if (player == null) {
+			context.getSource().sendFailure(Component.literal("Este comando sin argumentos solo lo puede usar un jugador. Prueba /prank get <jugador>."));
+			return 0;
+		}
+		StarlightSavedData data = StarlightSavedData.get(context.getSource().getServer());
+		data.rememberName(player.getUUID(), player.getGameProfile().name());
+		context.getSource().sendSuccess(() -> Component.literal("Tu nivel de pranks es ").append(BadgeRenderer.levelLabel(data.level(player.getUUID()))).append("."), false);
+		return 1;
+	}
+
+	private static int setLevel(CommandContext<CommandSourceStack> context) throws CommandSyntaxException {
+		String levelId = StringArgumentType.getString(context, "nivel");
+		if (!StarlightConfig.get().levels.containsKey(levelId)) {
+			context.getSource().sendFailure(Component.literal("No existe el nivel «" + levelId + "». Niveles: " + String.join(", ", StarlightConfig.get().levels.keySet()) + "."));
+			return 0;
+		}
+		MinecraftServer server = context.getSource().getServer();
+		StarlightSavedData data = StarlightSavedData.get(server);
+		int count = 0;
+		for (NameAndId profile : profiles(context)) {
+			data.setLevel(profile.id(), profile.name(), levelId);
+			refresh(server, profile.id());
+			count++;
+			context.getSource().sendSuccess(() -> Component.literal("Nivel de pranks de " + profile.name() + " actualizado a ").append(BadgeRenderer.levelLabel(levelId)).append("."), true);
+		}
+		return count;
+	}
+
+	private static int getLevel(CommandContext<CommandSourceStack> context) throws CommandSyntaxException {
+		StarlightSavedData data = StarlightSavedData.get(context.getSource().getServer());
+		int count = 0;
+		for (NameAndId profile : profiles(context)) {
+			data.rememberName(profile.id(), profile.name());
+			String level = data.level(profile.id());
+			context.getSource().sendSuccess(() -> Component.literal(profile.name() + ": ").append(describe(data, profile.id(), level)), false);
+			count++;
+		}
+		return count;
+	}
+
+	private static int listLevels(CommandContext<CommandSourceStack> context) {
+		MinecraftServer server = context.getSource().getServer();
+		StarlightSavedData data = StarlightSavedData.get(server);
+		List<UUID> ids = new ArrayList<>(data.players().keySet());
+		for (ServerPlayer player : server.getPlayerList().getPlayers()) {
+			if (!ids.contains(player.getUUID())) {
+				ids.add(player.getUUID());
+			}
+		}
+		if (ids.isEmpty()) {
+			context.getSource().sendSuccess(() -> Component.literal("Nadie tiene un nivel de pranks guardado. El nivel por defecto es Sin pranks."), false);
+			return 1;
+		}
+		ids.sort(Comparator.comparing(id -> nameOf(data, server, id), String.CASE_INSENSITIVE_ORDER));
+		context.getSource().sendSuccess(() -> Component.literal("Niveles de prank (" + ids.size() + "):"), false);
+		for (UUID id : ids) {
+			String name = nameOf(data, server, id);
+			String level = data.level(id);
+			context.getSource().sendSuccess(() -> Component.literal("- " + name + ": ").append(describe(data, id, level)), false);
+		}
+		return ids.size();
+	}
+
+	private static int giveMedal(CommandContext<CommandSourceStack> context, boolean timed) throws CommandSyntaxException {
+		String medalId = StringArgumentType.getString(context, "medalla");
+		MedalEntry medal = StarlightConfig.get().medal(medalId);
+		if (medal == null) {
+			context.getSource().sendFailure(Component.literal("No existe la medalla «" + medalId + "»."));
+			return 0;
+		}
+		Long expiresAt = null;
+		String durationLabel = "permanente";
+		if (timed) {
+			String raw = StringArgumentType.getString(context, "duracion");
+			OptionalLong parsed = DurationParser.parseMillis(raw);
+			if (parsed.isEmpty()) {
+				context.getSource().sendFailure(Component.literal("Duración no válida. Usa 7d, 12h, 30m, 45s o una combinación como 1d12h."));
+				return 0;
+			}
+			expiresAt = System.currentTimeMillis() + parsed.getAsLong();
+			durationLabel = DurationParser.formatRemaining(parsed.getAsLong());
+		}
+		MinecraftServer server = context.getSource().getServer();
+		StarlightSavedData data = StarlightSavedData.get(server);
+		Long expiry = expiresAt;
+		String duration = durationLabel;
+		int count = 0;
+		for (NameAndId profile : profiles(context)) {
+			boolean created = data.grantMedal(profile.id(), profile.name(), medalId, expiry == null ? java.util.Optional.empty() : java.util.Optional.of(expiry));
+			refresh(server, profile.id());
+			count++;
+			context.getSource().sendSuccess(() -> {
+				MutableComponent message = Component.literal((created ? "Medalla concedida a " : "Medalla actualizada para ") + profile.name() + ": ")
+					.append(BadgeRenderer.icon(medal.icon, medal.name, StarlightConfig.color(medal.color, 0xFFFFFF), medal.bold, medal.description))
+					.append(Component.literal(" " + medal.name + ". "));
+				if (expiry == null) {
+					message.append("Permanente.");
+				} else {
+					message.append("Caduca en " + duration + ".");
+				}
+				return message;
+			}, true);
+		}
+		return count;
+	}
+
+	private static int revokeMedal(CommandContext<CommandSourceStack> context) throws CommandSyntaxException {
+		String medalId = StringArgumentType.getString(context, "medalla");
+		if (!StarlightConfig.get().medals.containsKey(medalId)) {
+			context.getSource().sendFailure(Component.literal("No existe la medalla «" + medalId + "»."));
+			return 0;
+		}
+		MinecraftServer server = context.getSource().getServer();
+		StarlightSavedData data = StarlightSavedData.get(server);
+		int count = 0;
+		for (NameAndId profile : profiles(context)) {
+			if (!data.revokeMedal(profile.id(), medalId)) {
+				context.getSource().sendFailure(Component.literal(profile.name() + " no tiene la medalla «" + medalId + "»."));
+				continue;
+			}
+			refresh(server, profile.id());
+			count++;
+			String name = medalName(medalId);
+			context.getSource().sendSuccess(() -> Component.literal("Medalla " + name + " retirada de " + profile.name() + "."), true);
+		}
+		return count;
+	}
+
+	private static int listMedalDefinitions(CommandContext<CommandSourceStack> context) {
+		if (StarlightConfig.get().medals.isEmpty()) {
+			context.getSource().sendSuccess(() -> Component.literal("No hay medallas en la configuración."), false);
+			return 1;
+		}
+		context.getSource().sendSuccess(() -> Component.literal("Medallas disponibles:"), false);
+		StarlightConfig.get().medals.forEach((id, medal) -> context.getSource().sendSuccess(() -> Component.literal("- " + id + " ")
+			.append(BadgeRenderer.icon(medal.icon, medal.name, StarlightConfig.color(medal.color, 0xFFFFFF), medal.bold, medal.description))
+			.append(Component.literal(" " + medal.name + (medal.bold ? " (icono en negrita)" : ""))), false));
+		return StarlightConfig.get().medals.size();
+	}
+
+	private static int listPlayerMedals(CommandContext<CommandSourceStack> context) throws CommandSyntaxException {
+		StarlightSavedData data = StarlightSavedData.get(context.getSource().getServer());
+		long now = System.currentTimeMillis();
+		int count = 0;
+		for (NameAndId profile : profiles(context)) {
+			data.rememberName(profile.id(), profile.name());
+			StoredPlayer stored = data.players().get(profile.id());
+			List<MedalGrant> medals = stored == null ? List.of() : stored.medals.stream().filter(medal -> !medal.expired(now)).toList();
+			if (medals.isEmpty()) {
+				context.getSource().sendSuccess(() -> Component.literal(profile.name() + " no tiene medallas."), false);
+			} else {
+				context.getSource().sendSuccess(() -> Component.literal("Medallas de " + profile.name() + ":"), false);
+				for (MedalGrant grant : medals) {
+					context.getSource().sendSuccess(() -> medalLine(grant, now), false);
+				}
+			}
+			count++;
+		}
+		return count;
+	}
+
+	private static Component describe(StarlightSavedData data, UUID id, String level) {
+		MutableComponent line = BadgeRenderer.levelLabel(level);
+		long now = System.currentTimeMillis();
+		StoredPlayer stored = data.players().get(id);
+		if (stored != null) {
+			List<MedalGrant> medals = stored.medals.stream().filter(medal -> !medal.expired(now)).toList();
+			if (!medals.isEmpty()) {
+				line.append(Component.literal(". Medallas: "));
+				boolean first = true;
+				for (MedalGrant grant : medals) {
+					if (!first) {
+						line.append(Component.literal(", "));
+					}
+					first = false;
+					line.append(medalLine(grant, now));
+				}
+			}
+		}
+		return line;
+	}
+
+	private static Component medalLine(MedalGrant grant, long now) {
+		MedalEntry medal = StarlightConfig.get().medal(grant.id());
+		String name = medal == null ? grant.id() : medal.name;
+		MutableComponent line = medal == null
+			? Component.literal(name)
+			: BadgeRenderer.icon(medal.icon, medal.name, StarlightConfig.color(medal.color, 0xFFFFFF), medal.bold, medal.description)
+				.append(Component.literal(" " + name));
+		if (grant.permanent()) {
+			line.append(Component.literal(" (permanente)"));
+		} else {
+			long left = grant.expiresAt().orElse(now) - now;
+			line.append(Component.literal(" (caduca en " + DurationParser.formatRemaining(left) + ")"));
+		}
+		return line;
+	}
+
+	private static void refresh(MinecraftServer server, UUID id) {
+		ServerPlayer player = server.getPlayerList().getPlayer(id);
+		if (player != null) {
+			DisplayTeams.refresh(player);
+		}
+	}
+
+	private static List<NameAndId> profiles(CommandContext<CommandSourceStack> context) throws CommandSyntaxException {
+		return new ArrayList<>(GameProfileArgument.getGameProfiles(context, "jugador"));
+	}
+
+	private static String nameOf(StarlightSavedData data, MinecraftServer server, UUID id) {
+		ServerPlayer online = server.getPlayerList().getPlayer(id);
+		if (online != null) {
+			return online.getGameProfile().name();
+		}
+		StoredPlayer stored = data.players().get(id);
+		if (stored != null && stored.name != null && !stored.name.isBlank()) {
+			return stored.name;
+		}
+		return id.toString();
+	}
+
+	private static String medalName(String id) {
+		MedalEntry medal = StarlightConfig.get().medal(id);
+		return medal == null ? id : medal.name;
+	}
+
+	private static String label(LevelEntry entry, String id) {
+		return entry == null || entry.name == null ? id : entry.name;
+	}
+
+	private static String label(MedalEntry entry, String id) {
+		return entry == null || entry.name == null ? id : entry.name;
+	}
+}

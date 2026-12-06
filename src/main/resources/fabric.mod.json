@@ -1,0 +1,27 @@
+{
+	"schemaVersion": 1,
+	"id": "starlight_core",
+	"version": "${version}",
+	"name": "Starlight Core",
+	"description": "Niveles de prank, medallas y PvP pacífico. Solo servidor: un cliente vanilla no necesita el mod.",
+	"authors": [
+		"ISNOM",
+		"Jefté"
+	],
+	"license": "MIT",
+	"environment": "server",
+	"entrypoints": {
+		"main": [
+			"dev.isnom.starlight.StarlightCore"
+		]
+	},
+	"mixins": [
+		"starlight_core.mixins.json"
+	],
+	"depends": {
+		"fabricloader": ">=0.20.1",
+		"minecraft": "~26.3",
+		"java": ">=25",
+		"fabric-api": "*"
+	}
+}

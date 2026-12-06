@@ -1,0 +1,89 @@
+package dev.isnom.starlight.pvp;
+
+import dev.isnom.starlight.config.StarlightConfig;
+import dev.isnom.starlight.data.StarlightSavedData;
+import dev.isnom.starlight.prank.PrankLevels;
+import net.fabricmc.fabric.api.entity.event.v1.ServerLivingEntityEvents;
+import net.minecraft.network.chat.Component;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.damagesource.DamageSource;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.projectile.Projectile;
+
+import java.util.HashMap;
+import java.util.Map;
+import java.util.UUID;
+
+public final class PvpGuard {
+	private static final Map<UUID, Long> LAST_NOTICE = new HashMap<>();
+
+	private PvpGuard() {
+	}
+
+	public static void register() {
+		ServerLivingEntityEvents.ALLOW_DAMAGE.register(PvpGuard::allowDamage);
+	}
+
+	public static boolean blocksPvp(boolean attackerPacifist, boolean victimPacifist, boolean samePlayer) {
+		if (samePlayer) {
+			return false;
+		}
+		return attackerPacifist || victimPacifist;
+	}
+
+	private static boolean allowDamage(net.minecraft.world.entity.LivingEntity entity, DamageSource source, float amount) {
+		if (!(entity instanceof ServerPlayer victim)) {
+			return true;
+		}
+		ServerPlayer attacker = playerCause(source);
+		if (attacker == null) {
+			return true;
+		}
+		StarlightSavedData data = StarlightSavedData.get(((ServerLevel) victim.level()).getServer());
+		boolean block = blocksPvp(
+			PrankLevels.SIN_PRANKS.equals(data.level(attacker.getUUID())),
+			PrankLevels.SIN_PRANKS.equals(data.level(victim.getUUID())),
+			attacker.getUUID().equals(victim.getUUID())
+		);
+		if (!block) {
+			return true;
+		}
+		notify(attacker);
+		return false;
+	}
+
+	private static ServerPlayer playerCause(DamageSource source) {
+		ServerPlayer direct = asPlayer(source.getEntity());
+		if (direct != null) {
+			return direct;
+		}
+		direct = asPlayer(source.getDirectEntity());
+		if (direct != null) {
+			return direct;
+		}
+		Entity cause = source.getEntity();
+		if (cause instanceof Projectile projectile && projectile.getOwner() instanceof ServerPlayer owner) {
+			return owner;
+		}
+		Entity immediate = source.getDirectEntity();
+		if (immediate instanceof Projectile projectile && projectile.getOwner() instanceof ServerPlayer owner) {
+			return owner;
+		}
+		return null;
+	}
+
+	private static ServerPlayer asPlayer(Entity entity) {
+		return entity instanceof ServerPlayer player ? player : null;
+	}
+
+	private static void notify(ServerPlayer attacker) {
+		long now = System.currentTimeMillis();
+		Long previous = LAST_NOTICE.get(attacker.getUUID());
+		if (previous != null && now - previous < 1000L) {
+			return;
+		}
+		LAST_NOTICE.put(attacker.getUUID(), now);
+		attacker.sendSystemMessage(Component.literal(StarlightConfig.get().pvpBlockedMessage()).withStyle(style -> style.withColor(0xFFFF55)), true);
+	}
+}

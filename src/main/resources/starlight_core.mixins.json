@@ -1,0 +1,14 @@
+{
+	"required": true,
+	"package": "dev.isnom.starlight.mixin",
+	"compatibilityLevel": "JAVA_25",
+	"mixins": [
+		"ServerBrandMixin",
+		"PlayerListChatMixin",
+		"ServerScoreboardMixin",
+		"EntityTeamDamageMixin"
+	],
+	"injectors": {
+		"defaultRequire": 1
+	}
+}
