@@ -2,6 +2,7 @@ package dev.isnom.starlight.text;
 
 import com.mojang.authlib.GameProfile;
 import dev.isnom.starlight.config.StarlightConfig;
+import dev.isnom.starlight.display.NamePlate;
 import dev.isnom.starlight.skin.SkinService;
 import net.minecraft.network.chat.ChatType;
 import net.minecraft.network.chat.Component;
@@ -21,6 +22,7 @@ public final class ChatDecoration {
 	}
 
 	public static ChatType.Bound decorate(ServerPlayer sender, ChatType.Bound bound) {
-		return new ChatType.Bound(bound.chatType(), decorateName(sender.getGameProfile(), bound.name()), bound.targetName());
+		Component line = NamePlate.line(sender.level().getServer(), sender.getUUID(), sender.getGameProfile().name());
+		return new ChatType.Bound(bound.chatType(), decorateName(sender.getGameProfile(), line), bound.targetName());
 	}
 }

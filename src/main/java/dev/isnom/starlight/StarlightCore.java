@@ -2,6 +2,8 @@ package dev.isnom.starlight;
 
 import dev.isnom.starlight.command.MedalCommands;
 import dev.isnom.starlight.command.ProfileCommands;
+import dev.isnom.starlight.command.RankCommands;
+import dev.isnom.starlight.command.StarlightAdminCommands;
 import dev.isnom.starlight.command.StarlightCommands;
 import dev.isnom.starlight.config.StarlightConfig;
 import dev.isnom.starlight.display.DisplayTeams;
@@ -24,6 +26,8 @@ public final class StarlightCore implements ModInitializer {
 		StarlightCommands.register();
 		ProfileCommands.register();
 		MedalCommands.register();
+		RankCommands.register();
+		StarlightAdminCommands.register();
 		PvpGuard.register();
 		DisplayTeams.register();
 		ServerLifecycleEvents.SERVER_STARTED.register(StarlightDevTest::onServerStarted);

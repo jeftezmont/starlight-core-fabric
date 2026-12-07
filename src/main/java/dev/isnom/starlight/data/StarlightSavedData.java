@@ -216,6 +216,23 @@ public final class StarlightSavedData extends SavedData {
 		setDirty();
 	}
 
+	public void setExplicitRank(UUID id, String name, String rank) {
+		StoredPlayer player = getOrCreate(id);
+		if (name != null && !name.isBlank()) {
+			player.name = name;
+		}
+		player.explicitRank = rank == null || rank.isBlank() ? null : rank;
+		setDirty();
+	}
+
+	public String explicitRank(UUID id) {
+		StoredPlayer player = players.get(id);
+		if (player == null || player.explicitRank == null || player.explicitRank.isBlank()) {
+			return null;
+		}
+		return player.explicitRank;
+	}
+
 	public String logicalTeam(UUID id) {
 		StoredPlayer player = players.get(id);
 		return player == null ? null : player.logicalTeam;

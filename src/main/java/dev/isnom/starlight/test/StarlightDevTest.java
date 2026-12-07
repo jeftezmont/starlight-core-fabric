@@ -27,7 +27,6 @@ import dev.isnom.starlight.profile.ProfileText;
 import dev.isnom.starlight.text.BadgeRenderer;
 import dev.isnom.starlight.text.ChatDecoration;
 import net.fabricmc.loader.api.FabricLoader;
-import net.minecraft.ChatFormatting;
 import net.minecraft.commands.Commands;
 import net.minecraft.core.UUIDUtil;
 import net.minecraft.nbt.CompoundTag;
@@ -105,6 +104,8 @@ public final class StarlightDevTest {
 		check(StarlightConfig.get().medal("leyenda").description.contains("Su historia ya forma parte del mapa"), "hover de leyenda");
 		check(!StarlightConfig.get().medal("filantropia").bold, "filantropia no va en negrita");
 		check(StarlightConfig.get().medal("filantropia").description.contains("donado su tiempo"), "hover de filantropia");
+		check(json.contains("\"useTeams\": true"), "los equipos reales están activos");
+		check(json.contains("[Miembro]") && json.contains("[MOD]") && json.contains("[Invitado+]"), "rangos por defecto");
 		check(json.contains("\"maxVisibleMedals\": 3"), "máximo de medallas visibles");
 		check(json.contains("\"profileNotesMaxLength\": 256"), "límite de notas");
 		check(StarlightConfig.get().maxVisibleMedals() == 3, "maxVisibleMedals en memoria");
@@ -200,17 +201,6 @@ public final class StarlightDevTest {
 			&& contents.contents() instanceof PlayerSprite, "la cabeza es un componente object");
 		check(decorated.getString().contains("Nombre"), "el nombre firmado no se sustituye");
 
-		PlayerTeam red = server.getScoreboard().addPlayerTeam("rojo_test");
-		red.setAllowFriendlyFire(false);
-		UUID other = UUID.fromString("22222222-3333-4444-5555-666666666666");
-		data.setLogicalTeam(PLAYER_ID, "rojo_test");
-		data.setLogicalTeam(other, "rojo_test");
-		check(DisplayTeams.sameLogicalTeamBlocksDamage(server, PLAYER_ID, other), "fuego amigo del equipo lógico");
-		red.setAllowFriendlyFire(true);
-		check(!DisplayTeams.sameLogicalTeamBlocksDamage(server, PLAYER_ID, other), "fuego amigo permitido");
-		data.setLogicalTeam(PLAYER_ID, null);
-		data.setLogicalTeam(other, null);
-
 		data.grantMedal(PLAYER_ID, PLAYER_NAME, "serendipia", Optional.of(System.currentTimeMillis() - 5_000L));
 		check(data.purgeExpired(System.currentTimeMillis()).contains(PLAYER_ID), "la medalla caducada se elimina");
 		check(data.players().get(PLAYER_ID).medal("serendipia").isEmpty(), "serendipia caducada");
@@ -298,13 +288,12 @@ public final class StarlightDevTest {
 		check(hidden.contains("Cumpleaños: 03/11") && hidden.contains("Notas: Sigue"), "el perfil de chat muestra notas y cumpleaños");
 		String opened = text(ProfileService.viewLines(server, profileId, profileName, true));
 		check(opened.contains("Base: 4, 64, 8 (overworld)") && opened.contains("Portal: 1, 2, 3 (the_nether)"), "un operador ve base y portal");
-		PlayerTeam rank = server.getScoreboard().getPlayerTeam("rango_perfil");
-		if (rank == null) {
-			rank = server.getScoreboard().addPlayerTeam("rango_perfil");
-		}
-		rank.setPlayerPrefix(Component.literal("[Admin]").withStyle(ChatFormatting.RED));
-		data.setLogicalTeam(profileId, "rango_perfil");
-		check(text(ProfileService.viewLines(server, profileId, profileName, false)).contains("[Admin]"), "el rango es el prefijo del equipo");
+		data.setExplicitRank(profileId, profileName, "admin");
+		check(text(ProfileService.viewLines(server, profileId, profileName, false)).contains("[Admin]"), "el perfil muestra el rango");
+		Component adminLabel = find(dev.isnom.starlight.rank.Ranks.label(StarlightConfig.get().rank("admin")), "[Admin]");
+		check(adminLabel != null && adminLabel.getStyle().isBold(), "el rango admin va en negrita");
+		check(adminLabel.getStyle().getColor() != null && adminLabel.getStyle().getColor().getValue() == 0xAA0000, "el rango admin es rojo oscuro");
+		data.setExplicitRank(profileId, profileName, null);
 
 		long medalNow = System.currentTimeMillis();
 		data.grantMedal(profileId, profileName, "serendipia", Optional.empty());
@@ -388,6 +377,99 @@ public final class StarlightDevTest {
 		runCommand(server, "medallas");
 		runCommand(server, "perfil");
 		check(Commands.LEVEL_GAMEMASTERS.check(server.createCommandSourceStack().permissions()), "la consola cuenta como operador");
+
+		check("miembro".equals(dev.isnom.starlight.rank.Ranks.effectiveId(server, profileId, profileName)), "sin asignación el rango es Miembro");
+		MutableComponent plate = dev.isnom.starlight.display.NamePlate.line(server, profileId, profileName);
+		String plateText = plate.getString();
+		check(plateText.indexOf("[Miembro]") >= 0 && plateText.indexOf("[Miembro]") < plateText.indexOf(profileName), "el orden es rango y luego nombre");
+		check(plateText.indexOf(profileName) < plateText.indexOf('☠'), "después del nombre va el icono de prank");
+		Component miembro = find(plate, "[Miembro]");
+		check(miembro != null && miembro.getStyle().isBold() && miembro.getStyle().getColor().getValue() == 0x55FF55, "Miembro es verde y negrita");
+		check(StarlightConfig.get().rank("mod").bold() && "#00AA00".equals(StarlightConfig.get().rank("mod").color), "MOD es verde oscuro");
+		check("[Invitado+]".equals(StarlightConfig.get().rank("invitado").label), "Invitado+ solo es una etiqueta");
+
+		DisplayTeams.sync(server, profileId, profileName);
+		PlayerTeam shownTeam = server.getScoreboard().getPlayersTeam(profileName);
+		check(shownTeam != null && shownTeam.getName().startsWith("starlight_"), "el equipo real se llama starlight_");
+		check(shownTeam.getPlayerPrefix().getString().startsWith("[Miembro] "), "el prefijo es el rango y un espacio");
+		check(shownTeam.getPlayerSuffix().getString().startsWith(" ") && shownTeam.getPlayerSuffix().getString().contains("☠"), "el sufijo es espacio, calavera y medallas");
+		check(!shownTeam.getPlayerPrefix().getString().contains("\n") && !shownTeam.getPlayerSuffix().getString().contains("\n"), "el nametag es una sola línea");
+		check(shownTeam.isAllowFriendlyFire(), "el equipo de presentación no bloquea el PvP");
+		check(shownTeam.getColor().isEmpty(), "el color del equipo queda en el blanco por defecto");
+		String shared = shownTeam.getName();
+		DisplayTeams.sync(server, profileId, profileName);
+		check(shared.equals(server.getScoreboard().getPlayersTeam(profileName).getName()), "no se recrea el equipo si no cambia nada");
+
+		UUID twin = UUID.fromString("44444444-5555-6666-7777-888888888888");
+		data.rememberName(twin, "Gemelo");
+		data.setLevel(twin, "Gemelo", data.level(profileId));
+		data.setPvpPlus(twin, "Gemelo", data.pvpPlus(profileId));
+		data.players().get(twin).medals.clear();
+		data.players().get(twin).visibleMedals.clear();
+		data.players().get(twin).medalVisibilitySet = true;
+		data.players().get(twin).hideAllMedals = true;
+		DisplayTeams.sync(server, twin, "Gemelo");
+		check(!shared.equals(server.getScoreboard().getPlayersTeam("Gemelo").getName()), "medallas distintas, equipo distinto");
+
+		PlayerTeam foreign = server.getScoreboard().getPlayerTeam("ajeno_starlight");
+		if (foreign == null) {
+			foreign = server.getScoreboard().addPlayerTeam("ajeno_starlight");
+		}
+		server.getScoreboard().addPlayerToTeam("Ajeno", foreign);
+		UUID foreignId = UUID.fromString("55555555-6666-7777-8888-999999999999");
+		data.rememberName(foreignId, "Ajeno");
+		DisplayTeams.sync(server, foreignId, "Ajeno");
+		check(server.getScoreboard().getPlayersTeam("Ajeno") == foreign, "un equipo ajeno no se toca");
+
+		boolean previousTeams = StarlightConfig.get().ranks().useTeams;
+		StarlightConfig.get().ranks().useTeams = Boolean.FALSE;
+		DisplayTeams.sync(server, profileId, profileName);
+		PlayerTeam parked = server.getScoreboard().getPlayersTeam(profileName);
+		check(parked == null || !parked.getName().startsWith("starlight_"), "con useTeams en false no hay equipo de Starlight");
+		StarlightConfig.get().ranks().useTeams = previousTeams;
+		DisplayTeams.sync(server, profileId, profileName);
+
+		StarlightConfig.get().rank("admin").existingTeam = "ajeno_starlight";
+		runCommand(server, "rango set PerfilTest admin");
+		check("admin".equals(data.explicitRank(profileId)), "el rango explícito se guarda");
+		check(server.getScoreboard().getPlayersTeam(profileName) == foreign, "existingTeam usa el equipo ya creado");
+		check(foreign.getPlayerPrefix().getString().contains("[Admin]"), "ese equipo recibe el prefijo del rango");
+		StarlightConfig.get().rank("admin").existingTeam = "";
+		runCommand(server, "rango quitar PerfilTest");
+		check(data.explicitRank(profileId) == null, "quitar vuelve al rango automático");
+		check(server.getScoreboard().getPlayersTeam(profileName) == foreign, "un equipo que no creamos no se abandona solo");
+		UUID cleanId = UUID.fromString("77777777-8888-9999-aaaa-bbbbbbbbbbbb");
+		data.rememberName(cleanId, "Limpio");
+		DisplayTeams.sync(server, cleanId, "Limpio");
+		check(server.getScoreboard().getPlayersTeam("Limpio").getName().startsWith("starlight_"), "sin equipo previo se crea starlight_");
+
+		UUID opId = UUID.fromString("66666666-7777-8888-9999-aaaaaaaaaaaa");
+		data.rememberName(opId, "OpTest");
+		server.getPlayerList().op(new NameAndId(opId, "OpTest"), Optional.of(net.minecraft.server.permissions.LevelBasedPermissionSet.forLevel(net.minecraft.server.permissions.PermissionLevel.byId(1))), Optional.empty());
+		check("miembro".equals(dev.isnom.starlight.rank.Ranks.effectiveId(server, opId, "OpTest")), "un op por debajo del nivel no es admin");
+		server.getPlayerList().op(new NameAndId(opId, "OpTest"), Optional.of(net.minecraft.server.permissions.LevelBasedPermissionSet.forLevel(net.minecraft.server.permissions.PermissionLevel.byId(2))), Optional.empty());
+		check("admin".equals(dev.isnom.starlight.rank.Ranks.effectiveId(server, opId, "OpTest")), "un op del nivel configurado es admin");
+		data.setExplicitRank(opId, "OpTest", "mod");
+		check("mod".equals(dev.isnom.starlight.rank.Ranks.effectiveId(server, opId, "OpTest")), "un rango explícito gana al automático de op");
+		server.getPlayerList().deop(new NameAndId(opId, "OpTest"));
+		check(!dev.isnom.starlight.rank.Ranks.isOperator(net.minecraft.server.permissions.LevelBasedPermissionSet.forLevel(net.minecraft.server.permissions.PermissionLevel.byId(0))), "nivel 0 no administra");
+		check(dev.isnom.starlight.rank.Ranks.isOperator(server.createCommandSourceStack().permissions()), "la consola sí administra /starlight");
+
+		PlayerTeam vanilla = server.getScoreboard().getPlayerTeam("equipo_vanilla_test");
+		if (vanilla == null) {
+			vanilla = server.getScoreboard().addPlayerTeam("equipo_vanilla_test");
+		}
+		runCommand(server, "starlight equipos limpiar todos");
+		check(server.getScoreboard().getPlayerTeam("equipo_vanilla_test") != null, "sin confirmar no se borra nada");
+		runCommand(server, "starlight equipos limpiar todos confirmar");
+		check(server.getScoreboard().getPlayerTeam("equipo_vanilla_test") == null, "confirmar borra todos los equipos");
+		runCommand(server, "starlight equipos limpiar");
+		checkParses(server, "rango set PerfilTest miembro");
+		checkParses(server, "rango quitar PerfilTest");
+		checkParses(server, "rango ver PerfilTest");
+		Tag ranked = StoredPlayer.CODEC.encodeStart(net.minecraft.nbt.NbtOps.INSTANCE, data.players().get(opId)).getOrThrow(IllegalStateException::new);
+		StoredPlayer rankedLoaded = StoredPlayer.CODEC.parse(net.minecraft.nbt.NbtOps.INSTANCE, ranked).getOrThrow(IllegalStateException::new);
+		check("mod".equals(rankedLoaded.explicitRank), "el rango asignado sobrevive al codec");
 	}
 
 	private static Component find(Component root, String text) {

@@ -23,7 +23,8 @@ public final class StoredPlayer {
 		SavedSpot.CODEC.optionalFieldOf("portal").forGetter(player -> Optional.ofNullable(player.portal)),
 		Codec.STRING.listOf().optionalFieldOf("visible_medals", List.of()).forGetter(player -> player.visibleMedals),
 		Codec.BOOL.optionalFieldOf("medal_visibility_set", false).forGetter(player -> player.medalVisibilitySet),
-		Codec.BOOL.optionalFieldOf("hide_all_medals", false).forGetter(player -> player.hideAllMedals)
+		Codec.BOOL.optionalFieldOf("hide_all_medals", false).forGetter(player -> player.hideAllMedals),
+		Codec.STRING.optionalFieldOf("rank", "").forGetter(player -> player.explicitRank == null ? "" : player.explicitRank)
 	).apply(instance, StoredPlayer::new));
 
 	public String name;
@@ -40,9 +41,10 @@ public final class StoredPlayer {
 	public final List<String> visibleMedals;
 	public boolean medalVisibilitySet;
 	public boolean hideAllMedals;
+	public String explicitRank;
 
 	public StoredPlayer() {
-		this("", PrankLevels.SIN_PRANKS, "", List.of(), false, 0L, "", "", true, Optional.empty(), Optional.empty(), List.of(), false, false);
+		this("", PrankLevels.SIN_PRANKS, "", List.of(), false, 0L, "", "", true, Optional.empty(), Optional.empty(), List.of(), false, false, "");
 	}
 
 	public StoredPlayer(
@@ -59,7 +61,8 @@ public final class StoredPlayer {
 		Optional<SavedSpot> portal,
 		List<String> visibleMedals,
 		boolean medalVisibilitySet,
-		boolean hideAllMedals
+		boolean hideAllMedals,
+		String explicitRank
 	) {
 		this.name = name == null ? "" : name;
 		this.level = level == null || level.isBlank() ? PrankLevels.SIN_PRANKS : level;
@@ -75,6 +78,7 @@ public final class StoredPlayer {
 		this.visibleMedals = new ArrayList<>(visibleMedals == null ? List.of() : visibleMedals);
 		this.medalVisibilitySet = medalVisibilitySet;
 		this.hideAllMedals = hideAllMedals;
+		this.explicitRank = explicitRank == null || explicitRank.isBlank() ? null : explicitRank;
 	}
 
 	public Optional<MedalGrant> medal(String id) {

@@ -33,6 +33,7 @@ public final class StarlightConfig {
 	public SkinFetchConfig skinFetch = SkinFetchConfig.createDefault();
 	public Map<String, LevelEntry> levels = new LinkedHashMap<>();
 	public Map<String, MedalEntry> medals = new LinkedHashMap<>();
+	public RankSettings ranks;
 
 	public static StarlightConfig get() {
 		return instance;
@@ -92,6 +93,12 @@ public final class StarlightConfig {
 		}
 		if (loaded.medals == null) {
 			loaded.medals = new LinkedHashMap<>();
+		}
+		if (loaded.ranks == null) {
+			loaded.ranks = RankSettings.createDefault();
+			rewrite = true;
+		} else if (normalizeRanks(loaded.ranks)) {
+			rewrite = true;
 		}
 		if (loaded.skinFetch == null) {
 			loaded.skinFetch = SkinFetchConfig.createDefault();
@@ -192,6 +199,21 @@ public final class StarlightConfig {
 		return medals.get(id);
 	}
 
+	public RankSettings ranks() {
+		if (ranks == null) {
+			ranks = RankSettings.createDefault();
+		}
+		return ranks;
+	}
+
+	public RankEntry rank(String id) {
+		RankSettings settings = ranks();
+		if (settings.entries == null || id == null) {
+			return null;
+		}
+		return settings.entries.get(id);
+	}
+
 	public static int color(String hex, int fallback) {
 		if (hex == null) {
 			return fallback;
@@ -220,6 +242,48 @@ public final class StarlightConfig {
 		for (Map.Entry<String, MedalEntry> entry : base.medals.entrySet()) {
 			if (!loaded.medals.containsKey(entry.getKey())) {
 				loaded.medals.put(entry.getKey(), entry.getValue());
+				changed = true;
+			}
+		}
+		if (loaded.ranks == null) {
+			loaded.ranks = RankSettings.createDefault();
+			changed = true;
+		} else if (normalizeRanks(loaded.ranks)) {
+			changed = true;
+		}
+		return changed;
+	}
+
+	private static boolean normalizeRanks(RankSettings ranks) {
+		boolean changed = false;
+		RankSettings base = RankSettings.createDefault();
+		if (ranks.useTeams == null) {
+			ranks.useTeams = Boolean.TRUE;
+			changed = true;
+		}
+		if (ranks.teamColor == null) {
+			ranks.teamColor = "";
+			changed = true;
+		}
+		if (ranks.opLevel == null) {
+			ranks.opLevel = 2;
+			changed = true;
+		}
+		if (ranks.defaultRank == null || ranks.defaultRank.isBlank()) {
+			ranks.defaultRank = base.defaultRank;
+			changed = true;
+		}
+		if (ranks.opRank == null || ranks.opRank.isBlank()) {
+			ranks.opRank = base.opRank;
+			changed = true;
+		}
+		if (ranks.entries == null) {
+			ranks.entries = new LinkedHashMap<>();
+			changed = true;
+		}
+		for (Map.Entry<String, RankEntry> entry : base.entries.entrySet()) {
+			if (!ranks.entries.containsKey(entry.getKey())) {
+				ranks.entries.put(entry.getKey(), entry.getValue());
 				changed = true;
 			}
 		}
@@ -298,6 +362,7 @@ public final class StarlightConfig {
 			true,
 			"Jugador legendario de Starlight y Redstorm. Su historia ya forma parte del mapa."
 		));
+		config.ranks = RankSettings.createDefault();
 		return config;
 	}
 }

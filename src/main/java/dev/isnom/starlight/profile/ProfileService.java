@@ -13,6 +13,7 @@ import dev.isnom.starlight.display.DisplayTeams;
 import dev.isnom.starlight.prank.PrankLevels;
 import dev.isnom.starlight.pvp.PvpGuard;
 import dev.isnom.starlight.pvp.PvpToggle;
+import dev.isnom.starlight.rank.Ranks;
 import dev.isnom.starlight.text.BadgeRenderer;
 import net.minecraft.ChatFormatting;
 import net.minecraft.commands.CommandSourceStack;
@@ -25,8 +26,6 @@ import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.world.scores.PlayerTeam;
-
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
@@ -247,18 +246,17 @@ public final class ProfileService {
 	}
 
 	public static Component rank(MinecraftServer server, UUID id) {
+		String name = "";
 		ServerPlayer online = server.getPlayerList().getPlayer(id);
-		if (online != null && online.getTeam() instanceof PlayerTeam team && !blank(team.getPlayerPrefix())) {
-			return team.getPlayerPrefix();
-		}
-		String logical = StarlightSavedData.get(server).logicalTeam(id);
-		if (logical != null) {
-			PlayerTeam team = server.getScoreboard().getPlayerTeam(logical);
-			if (team != null && !blank(team.getPlayerPrefix())) {
-				return team.getPlayerPrefix();
+		if (online != null && online.getGameProfile().name() != null) {
+			name = online.getGameProfile().name();
+		} else {
+			StoredPlayer stored = StarlightSavedData.get(server).players().get(id);
+			if (stored != null && stored.name != null) {
+				name = stored.name;
 			}
 		}
-		return Component.literal("-");
+		return Ranks.label(Ranks.effective(server, id, name));
 	}
 
 	public static String spot(SavedSpot spot) {
@@ -281,9 +279,5 @@ public final class ProfileService {
 		BlockPos pos = player.blockPosition();
 		String dimension = player.level().dimension().identifier().toString();
 		return new SavedSpot(dimension, pos.getX(), pos.getY(), pos.getZ());
-	}
-
-	private static boolean blank(Component component) {
-		return component == null || (component.getString().isEmpty() && component.getSiblings().isEmpty());
 	}
 }

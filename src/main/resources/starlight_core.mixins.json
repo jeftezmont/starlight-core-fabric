@@ -5,8 +5,7 @@
 	"mixins": [
 		"ServerBrandMixin",
 		"PlayerListChatMixin",
-		"ServerScoreboardMixin",
-		"EntityTeamDamageMixin",
+		"ServerPlayerTabMixin",
 		"CustomClickMixin"
 	],
 	"injectors": {

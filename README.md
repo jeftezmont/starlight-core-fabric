@@ -129,24 +129,57 @@ Cada jugador decide qué medallas se ven:
 
 El mismo ajuste está en el Medallero de `/perfil`: cada medalla tiene mostrar/ocultar y las posiciones 1, 2 y 3, más «Ocultar todas».
 
+## Rangos
+
+Todos van en negrita. Se configuran en `ranks` de `config/starlight_core.json`.
+
+| Id | Etiqueta | Color |
+| --- | --- | --- |
+| `admin` | `[Admin]` | `#AA0000` |
+| `mod` | `[MOD]` | `#00AA00` |
+| `miembro` | `[Miembro]` | `#55FF55` |
+| `invitado` | `[Invitado+]` | `#FFFF55` |
+
+`invitado` es solo la etiqueta: no quita ni añade permisos. Quien no tiene rango guardado es **Miembro**. Un operador (nivel de permiso ≥ `ranks.opLevel`, por defecto 2) es **Admin** solo mientras nadie le haya asignado otro rango. Esa asignación se guarda y gana al automático.
+
+```text
+/rango ver [jugador]
+/rango set <jugador> <admin|mod|miembro|invitado>
+/rango quitar <jugador>
+```
+
+`set` y `quitar` los usa un operador o quien tenga el rango Admin. El rango MOD no da ese permiso. `quitar` devuelve el automático (Miembro, o Admin si sigue siendo operador).
+
 ## Dónde se ven
 
 ```mermaid
 flowchart LR
   cabeza[Cabeza, solo chat] --> orden
-  rango[Prefijo del equipo] --> orden
+  rango["[Rango] en negrita"] --> orden
   nombre[Nombre] --> orden
   insignias["Espacio + ☠+ y medallas visibles"] --> orden
-  sufijo[Sufijo del equipo] --> orden
   orden[Orden visible] --> chat[Chat]
   orden --> tab[Lista TAB]
   orden --> tag[Nametag]
 ```
 
-Ejemplo de chat: `<cabeza [Admin] jeftezmont ☠+ ✪ ❤ { }>`. En la lista y en el nametag es igual, sin la cabeza: `[Admin] jeftezmont ☠+ ✪ ❤ { }`. El `+` va pegado a la calavera y usa su color. Si está activo, el texto al pasar el cursor añade «+ PvP activado: puede matarse con otros miembros que tengan +.».
+Ejemplo de chat: `<cabeza [Admin] jeftezmont ☠+ ✪ ❤ { }>`. En la lista y en el nametag es igual, sin la cabeza: `[Admin] jeftezmont ☠+ ✪ ❤ { }`. El nametag es una sola línea. El `+` va pegado a la calavera y usa su color. Si está activo, el texto al pasar el cursor añade «+ PvP activado: puede matarse con otros miembros que tengan +.».
 
-- **Chat.** La cabeza (componente `object` / `player`, el de 1.21.9+) va la primera. Después el prefijo del equipo, el nombre, un espacio, el icono del nivel y solo las medallas visibles, en el orden elegido, separadas por espacios. Se añade al nombre decorativo del tipo de chat, no al cuerpo firmado, así que el chat seguro sigue siendo válido.
-- **TAB y nametag.** El prefijo del equipo de presentación es el prefijo vanilla (el rango). Las insignias van en el sufijo, después del nombre, y a continuación se conserva el sufijo vanilla si lo había. El equipo original no se reescribe. El color, la visibilidad y el fuego amigo se copian. Si dos jugadores comparten equipo vanilla pero distintas insignias, el fuego amigo del equipo original se sigue respetando. La colisión entre esos subgrupos puede no coincidir con la del equipo original, porque en vanilla la colisión es por equipo.
+El chat siempre lleva cabeza (si `chatHead` está activo), rango, nombre y medallas visibles. La lista TAB usa ese mismo texto, sin cabeza, como nombre de la lista: no depende de un equipo. El nametag sale de un equipo real del scoreboard, uno por cada combinación de rango y sufijo (`starlight_` más un hash corto). El prefijo del equipo es el rango y un espacio; el sufijo es un espacio, la calavera y las medallas visibles. El color del equipo se queda en el blanco de vanilla, salvo que `ranks.teamColor` diga otra cosa (`red`, `blue`, …). Esos equipos permiten el fuego amigo, para no tapar el PvP del `+`. Cuando se quedan vacíos se borran. Al salir, el jugador sale del equipo `starlight_`.
+
+Si alguien ya está en un equipo que no creó este mod (`/team` u otro mod), no se le mueve. El rango y las medallas siguen en el chat y en el TAB, y la consola avisa una vez. `ranks.useTeams` en `false` no crea equipos: todo queda solo en chat y TAB. `existingTeam` en un rango, si ese equipo ya existe, lo usa en lugar de crear uno `starlight_` (el prefijo y el sufijo pasan a ser los de Starlight y los comparten quienes estén en ese equipo).
+
+```text
+/starlight equipos limpiar
+/starlight equipos limpiar todos
+/starlight equipos limpiar todos confirmar
+```
+
+`limpiar` borra los equipos `starlight_` (y los viejos `slc.`) y los rehace para quien está conectado. `limpiar todos` borra **todos** los equipos del servidor; hay que confirmarlo en 30 segundos. Solo un operador puede usarlos.
+
+- **Chat.** La cabeza (componente `object` / `player`, el de 1.21.9+) va la primera. Después el rango, el nombre, un espacio, el icono del nivel y solo las medallas visibles, en el orden elegido. Se cambia el nombre decorativo del tipo de chat, no el cuerpo firmado, así que el chat seguro sigue siendo válido.
+- **TAB.** El nombre de la lista es `[Rango] nombre ☠+ medallas`, enviado como nombre de la lista. No hace falta un equipo.
+- **Nametag.** Lo pinta el equipo real `starlight_…`: prefijo `[Rango] `, nombre, sufijo ` ☠+ medallas`. Si el jugador ya tiene otro equipo, el nametag de ese equipo se queda como está.
 - Al pasar el cursor por un icono se ve el nombre en su color y, debajo, la descripción.
 
 ## Marca en F3
@@ -182,6 +215,7 @@ La cabeza se puede apagar con `"chatHead": false`. En el chat solo se decora el 
 - `levelLockDays`: días de bloqueo tras un autocambio de nivel (7).
 - `maxVisibleMedals`: cuántas medallas se dibujan a la vez (3).
 - `profileNotesMaxLength`: máximo de caracteres de las notas del perfil (256).
+- `ranks`: `useTeams`, `teamColor`, `opLevel`, `defaultRank`, `opRank` y `entries` (`label`, `color`, `bold`, `existingTeam`).
 - `levels`: nombre, icono, color `#RRGGBB` y descripción de cada nivel. Los cinco ids son fijos porque el PvP pacífico depende de `sin_pranks`.
 - `medals`: medallas. Campos: `name`, `icon`, `color`, `bold`, `description`.
 
@@ -203,7 +237,13 @@ It runs on ISNOM's Minecraft servers, Starlight and Redstorm, and it is free for
 
 If it's useful, please ⭐ star the repo, it really helps us.
 
-Each player has one prank level, default **Sin pranks**, and any number of medals. Everywhere the order is team prefix, name, one space, prank icon with an optional `+` stuck to it, then the visible medals (at most `maxVisibleMedals`, default 3) in the order that player chose. Chat also puts the player head first. Any existing team suffix stays after the medals. Player damage (melee, projectiles, tridents, and other player-caused hits) lands only when both players have `+`. **Sin pranks** can never have `+`. A blocked hit tells the attacker on the action bar.
+Each player has one prank level, default **Sin pranks**, and any number of medals. Everywhere the order is the rank, the name, one space, the prank icon with an optional `+` stuck to it, then the visible medals (at most `maxVisibleMedals`, default 3). Chat also puts the player head first. Player damage lands only when both players have `+`. **Sin pranks** can never have `+`. A blocked hit tells the attacker on the action bar.
+
+Ranks are bold: `[Admin]` dark red, `[MOD]` dark green, `[Miembro]` green, `[Invitado+]` yellow. `invitado` is only a label. The default is Miembro. An operator at `ranks.opLevel` or above (default 2) is Admin unless a rank was assigned explicitly. `/rango set` and `/rango quitar` require an operator or the Admin rank. MOD does not grant that. `/rango ver` shows the current rank.
+
+Nametags use one real scoreboard team per rank-and-badge combination, named `starlight_` plus a short hash. The team prefix is the rank and a space. The suffix is a space, the skull and the visible medals, on a single line. Team color stays vanilla white unless `ranks.teamColor` is set. These teams allow friendly fire so they do not override the `+` PvP rule, and empty ones are removed. The tab list is set directly and does not need a team. Chat keeps the head, rank, name and badges.
+
+A player who is already on a team this mod did not create is not moved. Rank and badges still show in chat and on the tab list, and the console logs one warning. `ranks.useTeams: false` skips teams entirely. A rank can set `existingTeam` to an existing team name and that team is used instead of creating a `starlight_` team. `/starlight equipos limpiar` deletes Starlight teams and rebuilds them for online players. `/starlight equipos limpiar todos` deletes every scoreboard team and must be confirmed within 30 seconds with `/starlight equipos limpiar todos confirmar`. Both are operator-only.
 
 `/prank nivel <level>` changes your own level. The first change is immediate; after that the level is locked for 7 days (`levelLockDays`). `/prank` with no arguments shows the level, the `+` state, and when it can change again. `/prank set` does not touch that lock; `/prank set <player> <level> reiniciar` starts it over and `/prank unlock <player>` clears it.
 
@@ -221,7 +261,7 @@ Put `build/libs/starlight_core-1.1.0.jar` and Fabric API in the server `mods/` f
 
 ### Commands
 
-Anyone can run `/prank`, `/prank nivel`, `/prank pvp on|off`, `/perfil`, `/perfil ver` and `/medallas` for themselves. Operator level 2 (gamemasters), or the Fabric permission node, is required for `/prank set`, `/prank unlock`, `/prank get`, `/prank list`, `/prank pvp <player>` and `/medalla`.
+Anyone can run `/prank`, `/prank nivel`, `/prank pvp on|off`, `/perfil`, `/perfil ver`, `/medallas` and `/rango ver` for themselves. Operator level 2 (or `ranks.opLevel`), or the Fabric permission node, is required for `/prank set`, `/prank unlock`, `/prank get`, `/prank list`, `/prank pvp <player>`, `/medalla` and `/starlight equipos`. `/rango set` and `/rango quitar` also accept a player whose rank is Admin.
 
 Levels: `sin_pranks`, `basicas`, `intermedias`, `elite`, `extremas`. Tab completion covers levels and medal ids.
 
