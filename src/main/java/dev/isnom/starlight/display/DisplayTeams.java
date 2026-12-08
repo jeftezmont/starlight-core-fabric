@@ -5,6 +5,7 @@ import dev.isnom.starlight.auth.EasyAuthGate;
 import dev.isnom.starlight.config.StarlightConfig;
 import dev.isnom.starlight.data.StarlightSavedData;
 import dev.isnom.starlight.data.StoredPlayer;
+import dev.isnom.starlight.identity.PlayerRecords;
 import dev.isnom.starlight.profile.MedalDisplay;
 import dev.isnom.starlight.rank.Ranks;
 import net.fabricmc.fabric.api.entity.event.v1.ServerPlayerEvents;
@@ -72,7 +73,9 @@ public final class DisplayTeams {
 			return;
 		}
 		MinecraftServer server = ((ServerLevel) player.level()).getServer();
-		sync(server, player.getUUID(), player.getGameProfile().name());
+		String name = player.getGameProfile().name();
+		PlayerRecords.migrateInto(server, player.getUUID(), name);
+		sync(server, player.getUUID(), player.getScoreboardName() == null ? name : player.getScoreboardName());
 	}
 
 	public static void sync(MinecraftServer server, UUID id, String name) {
@@ -121,10 +124,8 @@ public final class DisplayTeams {
 		}
 		if (current != target) {
 			scoreboard.addPlayerToTeam(name, target);
-			if (current != null && current != target && isManaged(current)) {
-				dropIfEmpty(scoreboard, current);
-			}
 		}
+		stripManagedMembership(scoreboard, name, target);
 		dropEmptyManaged(scoreboard, target);
 		if (online != null) {
 			broadcastTab(online);
@@ -195,6 +196,16 @@ public final class DisplayTeams {
 		dropIfEmpty(scoreboard, team);
 	}
 
+	private static void stripManagedMembership(Scoreboard scoreboard, String member, PlayerTeam keep) {
+		List<PlayerTeam> teams = new ArrayList<>(scoreboard.getPlayerTeams());
+		for (PlayerTeam team : teams) {
+			if (team == keep || !isManaged(team) || !team.getPlayers().contains(member)) {
+				continue;
+			}
+			removeFrom(scoreboard, member, team);
+		}
+	}
+
 	private static void dropIfEmpty(Scoreboard scoreboard, PlayerTeam team) {
 		if (isManaged(team) && team.getPlayers().isEmpty()) {
 			scoreboard.removePlayerTeam(team);
@@ -244,12 +255,8 @@ public final class DisplayTeams {
 	private static void applyAffixes(PlayerTeam team, MinecraftServer server, UUID id, String name, boolean created) {
 		Component prefix = NamePlate.prefix(server, id, name);
 		Component suffix = NamePlate.suffix(server, id);
-		if (!prefix.equals(team.getPlayerPrefix())) {
-			team.setPlayerPrefix(prefix);
-		}
-		if (!suffix.equals(team.getPlayerSuffix())) {
-			team.setPlayerSuffix(suffix);
-		}
+		team.setPlayerPrefix(prefix);
+		team.setPlayerSuffix(suffix);
 		if (created) {
 			configureCreated(team);
 		}

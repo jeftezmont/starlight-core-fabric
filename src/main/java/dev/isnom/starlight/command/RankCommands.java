@@ -107,9 +107,9 @@ public final class RankCommands {
 
 	private static NameAndId resolve(CommandContext<CommandSourceStack> context) throws CommandSyntaxException {
 		String name = StringArgumentType.getString(context, "jugador");
-		Optional<NameAndId> resolved = PlayerIdentity.resolve(context.getSource().getServer(), name);
+		Optional<NameAndId> resolved = PlayerIdentity.resolveKnown(context.getSource().getServer(), name);
 		if (resolved.isEmpty()) {
-			throw new SimpleCommandExceptionType(Component.literal("No se encontró al jugador «" + name + "». Tiene que haber entrado al menos una vez; no se consulta a Mojang.")).create();
+			throw new SimpleCommandExceptionType(Component.literal(PlayerIdentity.unknownMessage(context.getSource().getServer(), name))).create();
 		}
 		return resolved.get();
 	}

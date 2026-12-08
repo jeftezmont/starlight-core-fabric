@@ -14,6 +14,7 @@ import dev.isnom.starlight.data.StoredPlayer;
 import dev.isnom.starlight.data.StarlightSavedData.SelfLevelResult;
 import dev.isnom.starlight.display.DisplayTeams;
 import dev.isnom.starlight.identity.PlayerIdentity;
+import dev.isnom.starlight.identity.PlayerRecords;
 import dev.isnom.starlight.pvp.PvpToggle;
 import dev.isnom.starlight.text.BadgeRenderer;
 import net.fabricmc.fabric.api.command.v2.CommandRegistrationCallback;
@@ -32,6 +33,7 @@ import net.minecraft.server.players.NameAndId;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.OptionalLong;
 import java.util.UUID;
@@ -82,7 +84,19 @@ public final class StarlightCommands {
 						.executes(StarlightCommands::getLevel)))
 				.then(Commands.literal("list")
 					.requires(op("command/prank_list"))
-					.executes(StarlightCommands::listLevels)));
+					.executes(StarlightCommands::listLevels))
+				.then(Commands.literal("migrar")
+					.requires(op("command/prank_migrar"))
+					.then(Commands.argument("de", StringArgumentType.word())
+						.suggests((context, builder) -> SharedSuggestionProvider.suggest(PlayerIdentity.knownNames(context.getSource().getServer()), builder))
+						.then(Commands.argument("a", StringArgumentType.word())
+							.suggests((context, builder) -> SharedSuggestionProvider.suggest(PlayerIdentity.knownNames(context.getSource().getServer()), builder))
+							.executes(StarlightCommands::migrateRecord))))
+				.then(Commands.literal("borrar")
+					.requires(op("command/prank_borrar"))
+					.then(Commands.argument("jugador", StringArgumentType.word())
+						.suggests((context, builder) -> SharedSuggestionProvider.suggest(PlayerIdentity.knownNames(context.getSource().getServer()), builder))
+						.executes(StarlightCommands::deleteRecord))));
 
 			dispatcher.register(Commands.literal("medalla")
 				.requires(op("command/medalla"))
@@ -167,6 +181,7 @@ public final class StarlightCommands {
 		StarlightSavedData data = StarlightSavedData.get(server);
 		int count = 0;
 		for (NameAndId profile : profiles(context)) {
+			PlayerRecords.migrateInto(server, profile.id(), profile.name());
 			data.setLevel(profile.id(), profile.name(), levelId, restartLock);
 			refresh(server, profile.id());
 			count++;
@@ -260,9 +275,71 @@ public final class StarlightCommands {
 		for (UUID id : ids) {
 			String name = nameOf(data, server, id);
 			String level = data.level(id);
-			context.getSource().sendSuccess(() -> Component.literal("- " + name + ": ").append(describe(data, id, level)), false);
+			String note = lookalikeNote(server, data, id, name);
+			context.getSource().sendSuccess(() -> Component.literal("- " + name + note + ": ").append(describe(data, id, level)), false);
 		}
 		return ids.size();
+	}
+
+	private static String lookalikeNote(MinecraftServer server, StarlightSavedData data, UUID id, String name) {
+		List<String> likes = new ArrayList<>();
+		for (Map.Entry<UUID, StoredPlayer> entry : data.players().entrySet()) {
+			if (id.equals(entry.getKey()) || entry.getValue().name == null) {
+				continue;
+			}
+			if (PlayerIdentity.looksAlike(name, entry.getValue().name) || name.equalsIgnoreCase(entry.getValue().name)) {
+				likes.add(entry.getValue().name);
+			}
+		}
+		for (ServerPlayer player : server.getPlayerList().getPlayers()) {
+			String online = player.getGameProfile().name();
+			if (online != null && !id.equals(player.getUUID()) && PlayerIdentity.looksAlike(name, online)) {
+				if (likes.stream().noneMatch(existing -> existing.equalsIgnoreCase(online))) {
+					likes.add(online);
+				}
+			}
+		}
+		if (likes.isEmpty()) {
+			return "";
+		}
+		String mark = PlayerIdentity.distinction(name);
+		String extra = mark.isBlank() ? "" : " [" + mark + "]";
+		return extra + " · se parece a " + String.join(", ", likes);
+	}
+
+	private static int migrateRecord(CommandContext<CommandSourceStack> context) throws CommandSyntaxException {
+		NameAndId from = storedProfile(context, "de");
+		NameAndId to = storedProfile(context, "a");
+		if (from.id().equals(to.id())) {
+			context.getSource().sendFailure(Component.literal("El origen y el destino son el mismo jugador."));
+			return 0;
+		}
+		MinecraftServer server = context.getSource().getServer();
+		StarlightSavedData data = StarlightSavedData.get(server);
+		if (data.players().get(from.id()) == null) {
+			context.getSource().sendFailure(Component.literal(from.name() + " no tiene datos que migrar."));
+			return 0;
+		}
+		if (!data.absorb(to.id(), from.id(), to.name())) {
+			context.getSource().sendFailure(Component.literal("No se pudo migrar " + from.name() + "."));
+			return 0;
+		}
+		PlayerRecords.refresh(server, to.id());
+		context.getSource().sendSuccess(() -> Component.literal("Datos de " + from.name() + " pasados a " + to.name() + ". El registro viejo se borró."), true);
+		return 1;
+	}
+
+	private static int deleteRecord(CommandContext<CommandSourceStack> context) throws CommandSyntaxException {
+		NameAndId profile = storedProfile(context, "jugador");
+		MinecraftServer server = context.getSource().getServer();
+		StarlightSavedData data = StarlightSavedData.get(server);
+		if (!data.remove(profile.id())) {
+			context.getSource().sendFailure(Component.literal(profile.name() + " no tiene un registro guardado."));
+			return 0;
+		}
+		PlayerRecords.refresh(server, profile.id());
+		context.getSource().sendSuccess(() -> Component.literal("Registro de " + profile.name() + " borrado."), true);
+		return 1;
 	}
 
 	private static int giveMedal(CommandContext<CommandSourceStack> context, boolean timed) throws CommandSyntaxException {
@@ -429,11 +506,20 @@ public final class StarlightCommands {
 
 	private static List<NameAndId> profiles(CommandContext<CommandSourceStack> context) throws CommandSyntaxException {
 		String name = StringArgumentType.getString(context, "jugador");
-		Optional<NameAndId> resolved = PlayerIdentity.resolve(context.getSource().getServer(), name);
+		Optional<NameAndId> resolved = PlayerIdentity.resolveKnown(context.getSource().getServer(), name);
 		if (resolved.isEmpty()) {
-			throw new SimpleCommandExceptionType(Component.literal("No se encontró al jugador «" + name + "». Tiene que haber entrado al menos una vez; no se consulta a Mojang.")).create();
+			throw new SimpleCommandExceptionType(Component.literal(PlayerIdentity.unknownMessage(context.getSource().getServer(), name))).create();
 		}
 		return new ArrayList<>(List.of(resolved.get()));
+	}
+
+	private static NameAndId storedProfile(CommandContext<CommandSourceStack> context, String argument) throws CommandSyntaxException {
+		String name = StringArgumentType.getString(context, argument);
+		Optional<NameAndId> resolved = PlayerIdentity.resolveStored(context.getSource().getServer(), name);
+		if (resolved.isEmpty()) {
+			throw new SimpleCommandExceptionType(Component.literal(PlayerIdentity.unknownMessage(context.getSource().getServer(), name))).create();
+		}
+		return resolved.get();
 	}
 
 	private static String nameOf(StarlightSavedData data, MinecraftServer server, UUID id) {

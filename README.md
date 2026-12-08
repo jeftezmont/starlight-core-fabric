@@ -97,6 +97,8 @@ El daño entre jugadores (golpes, proyectiles, tridentes y otras fuentes cuyo ca
 
 `/prank pvp on|off` lo usa cada jugador. Hay una espera de 60 segundos entre cambios (`pvpToggleCooldownSeconds`) y no se puede quitar el `+` hasta 15 segundos después de hacer o recibir daño de un jugador (`pvpCombatTagSeconds`). Un operador puede saltarse esas esperas con `/prank pvp <jugador> on|off`.
 
+Los datos van por UUID, el de la caché de perfiles del servidor, no por un nombre parecido. `/prank set`, `/rango set` y `/medalla` se niegan si ese nombre no ha entrado nunca. En `/prank list`, dos nombres que en la fuente de Minecraft se confunden (`1` y `l`, `0` y `O`) se marcan. `/prank migrar <de> <a>` pasa nivel, medallas y rango al UUID de destino y borra el registro viejo. `/prank borrar <jugador>` elimina un registro huérfano. Al entrar, un registro legado con el mismo nombre (u otro que se parece y que no es una cuenta conocida) se fusiona en el UUID real.
+
 `/prank nivel <nivel>` cambia el nivel propio. El primer cambio es inmediato; después el nivel queda bloqueado 7 días (`levelLockDays`). `/prank` sin argumentos muestra el nivel, si el `+` está activo y cuándo se puede volver a cambiar. `/prank set` de un operador no toca ese bloqueo; `/prank set <jugador> <nivel> reiniciar` lo empieza de nuevo y `/prank unlock <jugador>` lo quita.
 
 ## Medallas

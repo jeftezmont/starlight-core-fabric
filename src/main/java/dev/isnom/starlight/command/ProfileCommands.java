@@ -97,7 +97,7 @@ public final class ProfileCommands {
 
 	private static int viewOther(CommandContext<CommandSourceStack> context) throws CommandSyntaxException {
 		String name = StringArgumentType.getString(context, "jugador");
-		Optional<NameAndId> resolved = PlayerIdentity.resolve(context.getSource().getServer(), name);
+		Optional<NameAndId> resolved = PlayerIdentity.resolveStored(context.getSource().getServer(), name);
 		if (resolved.isEmpty()) {
 			context.getSource().sendFailure(Component.literal("No se encontró al jugador «" + name + "». Tiene que haber entrado al menos una vez; no se consulta a Mojang."));
 			return 0;

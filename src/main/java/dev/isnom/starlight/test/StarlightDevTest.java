@@ -257,6 +257,7 @@ public final class StarlightDevTest {
 		UUID profileId = UUID.fromString("33333333-4444-5555-6666-777777777777");
 		String profileName = "PerfilTest";
 		data.rememberName(profileId, profileName);
+		server.services().nameToIdCache().add(new NameAndId(profileId, profileName));
 		StoredPlayer profile = data.getOrCreate(profileId);
 		profile.medals.clear();
 		profile.visibleMedals.clear();
@@ -516,6 +517,67 @@ public final class StarlightDevTest {
 		board.setDisplayObjective(net.minecraft.world.scores.DisplaySlot.LIST, null);
 		dev.isnom.starlight.display.TabHealth.apply(server);
 		check(board.getDisplayObjective(net.minecraft.world.scores.DisplaySlot.LIST) == vida, "con el slot libre se muestran los corazones");
+
+		check(PlayerIdentity.looksAlike("Nameless_K1ng", "Nameless_Klng"), "1 y l se confunden");
+		check(!PlayerIdentity.looksAlike("Nameless_K1ng", "Nameless_K1ng"), "el mismo nombre no es un parecido");
+		UUID digitId = UUID.fromString("99999999-aaaa-bbbb-cccc-dddddddddddd");
+		UUID letterId = UUID.fromString("aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee");
+		data.setLevel(digitId, "Nameless_K1ng", PrankLevels.ELITE);
+		data.setExplicitRank(digitId, "Nameless_K1ng", "mod");
+		data.grantMedal(digitId, "Nameless_K1ng", "leyenda", Optional.empty());
+		data.getOrCreate(letterId).name = "Nameless_Klng";
+		server.services().nameToIdCache().add(new NameAndId(letterId, "Nameless_Klng"));
+		runCommand(server, "prank list");
+		check(PlayerIdentity.lookalikeNames(server, "Nameless_K1ng").contains("Nameless_Klng"), "la lista puede señalar el parecido");
+		check(PlayerIdentity.resolveKnown(server, "Nameless_K1ng").isEmpty(), "el nombre que no entró no tiene UUID");
+		int before = data.players().size();
+		runCommand(server, "prank set Nameless_K1ng extremas");
+		check(data.players().size() == before, "set no crea un registro sin UUID");
+		check(PrankLevels.ELITE.equals(data.level(digitId)), "el registro parecido no cambia de nivel por un set rechazado");
+		runCommand(server, "prank migrar Nameless_K1ng Nameless_Klng");
+		check(data.players().get(digitId) == null, "migrar borra el registro viejo");
+		check(PrankLevels.ELITE.equals(data.level(letterId)), "migrar mueve el nivel");
+		check(data.players().get(letterId).medal("leyenda").isPresent(), "migrar mueve las medallas");
+		check("mod".equals(data.explicitRank(letterId)), "migrar mueve el rango");
+		data.setLevel(letterId, "Nameless_Klng", PrankLevels.SIN_PRANKS);
+		UUID legacyId = UUID.fromString("bbbbbbbb-cccc-dddd-eeee-ffffffffffff");
+		data.setLevel(legacyId, "Nameless_Klng", PrankLevels.EXTREMAS);
+		check(dev.isnom.starlight.identity.PlayerRecords.migrateInto(server, letterId, "Nameless_Klng") == 1, "al entrar se fusiona el registro legado del mismo nombre");
+		check(data.players().get(legacyId) == null, "el UUID legado desaparece");
+		check(PrankLevels.EXTREMAS.equals(data.level(letterId)), "el nivel legado pasa al UUID real");
+
+		UUID suffixId = UUID.fromString("88888888-9999-aaaa-bbbb-cccccccccccc");
+		String suffixName = "SuffixTest";
+		server.services().nameToIdCache().add(new NameAndId(suffixId, suffixName));
+		data.setLevel(suffixId, suffixName, PrankLevels.EXTREMAS);
+		DisplayTeams.sync(server, suffixId, suffixName);
+		PlayerTeam extremasTeam = server.getScoreboard().getPlayersTeam(suffixName);
+		Component extremasSkull = findStyled(extremasTeam.getPlayerSuffix(), "\u2620");
+		check(extremasSkull != null && extremasSkull.getStyle().getColor().getValue() == 0xCC33CC, "el nametag usa el color de extremas");
+		String previousTeam = extremasTeam.getName();
+		data.setLevel(suffixId, suffixName, PrankLevels.ELITE);
+		DisplayTeams.sync(server, suffixId, suffixName);
+		PlayerTeam eliteTeam = server.getScoreboard().getPlayersTeam(suffixName);
+		Component eliteSkull = findStyled(eliteTeam.getPlayerSuffix(), "\u2620");
+		check(eliteSkull != null && eliteSkull.getStyle().getColor() != null && eliteSkull.getStyle().getColor().getValue() == 0xFF5555, "el segundo cambio de nivel repinta el nametag");
+		check(!previousTeam.equals(eliteTeam.getName()), "el jugador cambia al equipo del nivel nuevo");
+		PlayerTeam abandoned = server.getScoreboard().getPlayerTeam(previousTeam);
+		check(abandoned == null || abandoned.getPlayers().isEmpty(), "el equipo anterior queda vacío");
+		runCommand(server, "prank borrar SuffixTest");
+		check(data.players().get(suffixId) == null, "borrar quita el registro");
+	}
+
+	private static Component findStyled(Component root, String text) {
+		if (text.equals(root.getString()) && root.getStyle().getColor() != null && root.getSiblings().isEmpty()) {
+			return root;
+		}
+		for (Component sibling : root.getSiblings()) {
+			Component found = findStyled(sibling, text);
+			if (found != null) {
+				return found;
+			}
+		}
+		return null;
 	}
 
 	private static Component find(Component root, String text) {

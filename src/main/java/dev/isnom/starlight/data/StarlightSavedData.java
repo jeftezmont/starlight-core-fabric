@@ -238,6 +238,64 @@ public final class StarlightSavedData extends SavedData {
 		return player == null ? null : player.logicalTeam;
 	}
 
+	public boolean remove(UUID id) {
+		if (players.remove(id) == null) {
+			return false;
+		}
+		setDirty();
+		return true;
+	}
+
+	public boolean absorb(UUID targetId, UUID sourceId, String targetName) {
+		if (targetId == null || sourceId == null || targetId.equals(sourceId)) {
+			return false;
+		}
+		StoredPlayer source = players.get(sourceId);
+		if (source == null) {
+			return false;
+		}
+		StoredPlayer target = getOrCreate(targetId);
+		if (targetName != null && !targetName.isBlank()) {
+			target.name = targetName;
+		}
+		boolean targetDefault = PrankLevels.SIN_PRANKS.equals(level(targetId)) && !target.pvpPlus;
+		boolean sourceSet = source.level != null && !PrankLevels.SIN_PRANKS.equals(source.level);
+		if (targetDefault && sourceSet) {
+			target.level = source.level;
+			target.pvpPlus = source.pvpPlus && !PrankLevels.SIN_PRANKS.equals(source.level);
+			target.levelChangedAt = source.levelChangedAt;
+		}
+		for (MedalGrant grant : source.medals) {
+			if (target.medal(grant.id()).isEmpty()) {
+				target.medals.add(grant);
+			}
+		}
+		if ((target.explicitRank == null || target.explicitRank.isBlank()) && source.explicitRank != null) {
+			target.explicitRank = source.explicitRank;
+		}
+		if (!target.medalVisibilitySet && source.medalVisibilitySet) {
+			target.medalVisibilitySet = true;
+			target.hideAllMedals = source.hideAllMedals;
+			target.visibleMedals.clear();
+			target.visibleMedals.addAll(source.visibleMedals);
+		}
+		if ((target.notes == null || target.notes.isBlank()) && source.notes != null) {
+			target.notes = source.notes;
+		}
+		if ((target.birthday == null || target.birthday.isBlank()) && source.birthday != null) {
+			target.birthday = source.birthday;
+		}
+		if (target.base == null) {
+			target.base = source.base;
+		}
+		if (target.portal == null) {
+			target.portal = source.portal;
+		}
+		players.remove(sourceId);
+		setDirty();
+		return true;
+	}
+
 	public Optional<UUID> findByName(String name) {
 		if (name == null) {
 			return Optional.empty();
