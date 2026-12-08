@@ -1,5 +1,6 @@
 package dev.isnom.starlight.profile;
 
+import com.mojang.authlib.GameProfile;
 import dev.isnom.starlight.StarlightCore;
 import dev.isnom.starlight.config.LevelEntry;
 import dev.isnom.starlight.config.MedalEntry;
@@ -7,7 +8,9 @@ import dev.isnom.starlight.config.StarlightConfig;
 import dev.isnom.starlight.data.MedalGrant;
 import dev.isnom.starlight.data.StarlightSavedData;
 import dev.isnom.starlight.data.StoredPlayer;
+import dev.isnom.starlight.display.NamePlate;
 import dev.isnom.starlight.prank.PrankLevels;
+import dev.isnom.starlight.text.ChatDecoration;
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.Holder;
 import net.minecraft.nbt.CompoundTag;
@@ -124,22 +127,19 @@ public final class ProfileScreens {
 		StoredPlayer stored = data.players().get(id);
 		long now = System.currentTimeMillis();
 		int max = StarlightConfig.get().maxVisibleMedals();
-		List<MedalGrant> owned = MedalDisplay.owned(stored, now);
 		List<MedalGrant> visible = MedalDisplay.visible(stored, now);
+		String name = stored != null && stored.name != null && !stored.name.isBlank() ? stored.name : "";
+		ServerPlayer online = server.getPlayerList().getPlayer(id);
+		GameProfile profile = online != null ? online.getGameProfile() : new GameProfile(id, name);
 		List<DialogBody> body = new ArrayList<>();
-		body.add(line("Puedes mostrar hasta " + max + " medallas, en el orden que elijas. El resto sigue siendo tuyo."));
-		if (stored != null && stored.hideAllMedals) {
-			body.add(line("Todas tus medallas están ocultas."));
-		} else if (owned.isEmpty()) {
-			body.add(line("No tienes medallas."));
-		} else {
-			body.add(line("Visibles: " + visible.size() + "/" + max + "."));
-		}
+		body.add(new PlainMessage(ChatDecoration.decorateName(profile, NamePlate.line(server, id, name)), WIDTH));
+		body.add(line("Visibles: " + visible.size() + "/" + max));
+		body.add(line("Clic en una medalla para mostrarla u ocultarla"));
 		List<ActionButton> actions = new ArrayList<>();
-		for (MedalGrant grant : owned) {
+		for (MedalGrant grant : MedalDisplay.dialogOrder(stored, now)) {
 			MedalEntry medal = StarlightConfig.get().medal(grant.id());
-			String name = medal == null ? grant.id() : medal.name;
-			String icon = medal == null ? "" : medal.icon + " ";
+			String medalName = medal == null || medal.name == null || medal.name.isBlank() ? grant.id() : medal.name;
+			String icon = medal == null || medal.icon == null ? "" : medal.icon;
 			int position = -1;
 			for (int index = 0; index < visible.size(); index++) {
 				if (visible.get(index).id().equals(grant.id())) {
@@ -147,19 +147,25 @@ public final class ProfileScreens {
 					break;
 				}
 			}
-			if (position >= 0) {
-				actions.add(command(Component.literal("Ocultar " + icon + name + " (" + (position + 1) + ")"), "/perfil medalla ocultar " + grant.id()));
-			} else {
-				actions.add(command(Component.literal("Mostrar " + icon + name), "/perfil medalla mostrar " + grant.id()));
-			}
-			for (int slot = 1; slot <= max; slot++) {
-				actions.add(command(Component.literal(icon + name + " → " + slot), "/perfil medalla mostrar " + grant.id() + " " + slot));
-			}
+			boolean shown = position >= 0;
+			String mark = shown ? (position + 1) + ". ✔ " : "✖ ";
+			Component label = Component.literal(mark + icon + " " + medalName).withStyle(style -> {
+				if (shown) {
+					return style.withColor(StarlightConfig.color(medal == null ? null : medal.color, 0xFFFFFF));
+				}
+				return style.withColor(ChatFormatting.GRAY);
+			});
+			String lore = medal == null || medal.description == null ? medalName : medal.description;
+			actions.add(button(label, "/perfil medalla alternar " + grant.id(), 200, Component.literal(lore)));
+			boolean canUp = shown && position > 0;
+			boolean canDown = shown && position < visible.size() - 1;
+			actions.add(button(arrow("▲", canUp), "/perfil medalla subir " + grant.id(), 40, null));
+			actions.add(button(arrow("▼", canDown), "/perfil medalla bajar " + grant.id(), 40, null));
 		}
-		actions.add(command(Component.literal("Ocultar todas"), "/perfil ocultar-todas"));
-		actions.add(command(Component.literal("Mostrar todas"), "/perfil mostrar-todas"));
-		actions.add(command(Component.literal("Volver"), "/perfil"));
-		return new MultiActionDialog(common("Medallero", ChatFormatting.YELLOW, body, List.of()), actions, Optional.empty(), 1);
+		actions.add(button(Component.literal("Ocultar todas"), "/perfil ocultar-todas", 140, null));
+		actions.add(button(Component.literal("Mostrar todas"), "/perfil mostrar-todas", 140, null));
+		actions.add(button(Component.literal("Listo"), "/perfil", 100, null));
+		return new MultiActionDialog(common("Medallero", ChatFormatting.YELLOW, body, List.of()), actions, Optional.empty(), 3);
 	}
 
 	public static Dialog view(String name, List<Component> lines) {
@@ -201,6 +207,17 @@ public final class ProfileScreens {
 
 	private static PlainMessage line(String text) {
 		return new PlainMessage(Component.literal(text), WIDTH);
+	}
+
+	private static Component arrow(String glyph, boolean active) {
+		return Component.literal(glyph).withStyle(active ? ChatFormatting.WHITE : ChatFormatting.GRAY);
+	}
+
+	private static ActionButton button(Component label, String command, int width, Component tooltip) {
+		return new ActionButton(
+			new CommonButtonData(label, tooltip == null ? Optional.empty() : Optional.of(tooltip), width),
+			Optional.of(new StaticAction(new ClickEvent.RunCommand(command)))
+		);
 	}
 
 	private static ActionButton command(String label, String command) {

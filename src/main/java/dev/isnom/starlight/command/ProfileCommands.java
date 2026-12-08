@@ -5,6 +5,7 @@ import com.mojang.brigadier.arguments.StringArgumentType;
 import com.mojang.brigadier.context.CommandContext;
 import com.mojang.brigadier.exceptions.CommandSyntaxException;
 import dev.isnom.starlight.config.StarlightConfig;
+import dev.isnom.starlight.data.MedalGrant;
 import dev.isnom.starlight.data.StarlightSavedData;
 import dev.isnom.starlight.data.StoredPlayer;
 import dev.isnom.starlight.display.DisplayTeams;
@@ -21,6 +22,7 @@ import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.server.players.NameAndId;
 
+import java.util.List;
 import java.util.Optional;
 
 public final class ProfileCommands {
@@ -58,7 +60,19 @@ public final class ProfileCommands {
 				.then(Commands.literal("ocultar")
 					.then(Commands.argument("medalla", StringArgumentType.word())
 						.suggests(MedalCommands.ownedMedals())
-						.executes(ProfileCommands::hideMedal))))
+						.executes(ProfileCommands::hideMedal)))
+				.then(Commands.literal("alternar")
+					.then(Commands.argument("medalla", StringArgumentType.word())
+						.suggests(MedalCommands.ownedMedals())
+						.executes(ProfileCommands::toggleMedal)))
+				.then(Commands.literal("subir")
+					.then(Commands.argument("medalla", StringArgumentType.word())
+						.suggests(MedalCommands.ownedMedals())
+						.executes(context -> moveMedal(context, -1))))
+				.then(Commands.literal("bajar")
+					.then(Commands.argument("medalla", StringArgumentType.word())
+						.suggests(MedalCommands.ownedMedals())
+						.executes(context -> moveMedal(context, 1)))))
 			.then(Commands.literal("ocultar-todas").executes(context -> hideAll(context)))
 			.then(Commands.literal("mostrar-todas").executes(context -> showAll(context)))));
 	}
@@ -178,6 +192,66 @@ public final class ProfileCommands {
 		String medalId = StringArgumentType.getString(context, "medalla");
 		Integer position = positioned ? IntegerArgumentType.getInteger(context, "posicion") : null;
 		return mutate(context, player, MedalDisplay.show(stored(context, player), medalId, position, System.currentTimeMillis()), true);
+	}
+
+	private static int toggleMedal(CommandContext<CommandSourceStack> context) {
+		ServerPlayer player = self(context);
+		if (player == null) {
+			return 0;
+		}
+		String medalId = StringArgumentType.getString(context, "medalla");
+		long now = System.currentTimeMillis();
+		StoredPlayer stored = stored(context, player);
+		boolean shown = MedalDisplay.visible(stored, now).stream().anyMatch(grant -> grant.id().equals(medalId));
+		if (shown) {
+			String error = MedalDisplay.hide(stored, medalId, now);
+			if (error != null) {
+				context.getSource().sendFailure(Component.literal(error));
+				ProfileScreens.openMedals(player);
+				return 0;
+			}
+		} else {
+			String error = MedalDisplay.show(stored, medalId, null, now);
+			if (error != null) {
+				if (MedalDisplay.visible(stored, now).size() >= StarlightConfig.get().maxVisibleMedals()) {
+					player.sendSystemMessage(MedalDisplay.fullMessage());
+				} else {
+					context.getSource().sendFailure(Component.literal(error));
+				}
+				ProfileScreens.openMedals(player);
+				return 0;
+			}
+		}
+		StarlightSavedData.get(context.getSource().getServer()).setDirty();
+		DisplayTeams.refresh(player);
+		ProfileScreens.openMedals(player);
+		return 1;
+	}
+
+	private static int moveMedal(CommandContext<CommandSourceStack> context, int delta) {
+		ServerPlayer player = self(context);
+		if (player == null) {
+			return 0;
+		}
+		String medalId = StringArgumentType.getString(context, "medalla");
+		long now = System.currentTimeMillis();
+		StoredPlayer stored = stored(context, player);
+		List<MedalGrant> visible = MedalDisplay.visible(stored, now);
+		int index = -1;
+		for (int i = 0; i < visible.size(); i++) {
+			if (visible.get(i).id().equals(medalId)) {
+				index = i;
+				break;
+			}
+		}
+		int target = index + delta;
+		if (index >= 0 && target >= 0 && target < visible.size()) {
+			MedalDisplay.move(stored, medalId, delta, now);
+			StarlightSavedData.get(context.getSource().getServer()).setDirty();
+			DisplayTeams.refresh(player);
+		}
+		ProfileScreens.openMedals(player);
+		return 1;
 	}
 
 	private static int hideMedal(CommandContext<CommandSourceStack> context) {

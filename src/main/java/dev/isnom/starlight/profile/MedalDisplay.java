@@ -1,10 +1,14 @@
 package dev.isnom.starlight.profile;
 
+import dev.isnom.starlight.config.MedalEntry;
 import dev.isnom.starlight.config.StarlightConfig;
 import dev.isnom.starlight.data.MedalGrant;
 import dev.isnom.starlight.data.StoredPlayer;
+import net.minecraft.ChatFormatting;
+import net.minecraft.network.chat.Component;
 
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.List;
 
 public final class MedalDisplay {
@@ -16,6 +20,24 @@ public final class MedalDisplay {
 			return List.of();
 		}
 		return player.medals.stream().filter(medal -> !medal.expired(now)).toList();
+	}
+
+	public static List<MedalGrant> dialogOrder(StoredPlayer player, long now) {
+		List<MedalGrant> visible = new ArrayList<>(visible(player, now));
+		List<MedalGrant> hidden = new ArrayList<>();
+		for (MedalGrant grant : owned(player, now)) {
+			if (visible.stream().noneMatch(shown -> shown.id().equals(grant.id()))) {
+				hidden.add(grant);
+			}
+		}
+		hidden.sort(Comparator.comparing(MedalDisplay::sortName, String.CASE_INSENSITIVE_ORDER).thenComparing(MedalGrant::id));
+		List<MedalGrant> ordered = new ArrayList<>(visible);
+		ordered.addAll(hidden);
+		return ordered;
+	}
+
+	public static Component fullMessage() {
+		return Component.literal("Máximo " + StarlightConfig.get().maxVisibleMedals() + " visibles").withStyle(ChatFormatting.RED);
 	}
 
 	public static List<MedalGrant> visible(StoredPlayer player, long now) {
@@ -156,6 +178,14 @@ public final class MedalDisplay {
 		player.visibleMedals.clear();
 		player.visibleMedals.addAll(implied);
 		player.medalVisibilitySet = true;
+	}
+
+	private static String sortName(MedalGrant grant) {
+		MedalEntry medal = StarlightConfig.get().medal(grant.id());
+		if (medal == null || medal.name == null || medal.name.isBlank()) {
+			return grant.id();
+		}
+		return medal.name;
 	}
 
 	private static boolean owns(StoredPlayer player, String medalId, long now) {

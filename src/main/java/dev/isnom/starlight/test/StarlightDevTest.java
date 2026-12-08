@@ -105,6 +105,7 @@ public final class StarlightDevTest {
 		check(!StarlightConfig.get().medal("filantropia").bold, "filantropia no va en negrita");
 		check(StarlightConfig.get().medal("filantropia").description.contains("donado su tiempo"), "hover de filantropia");
 		check(json.contains("\"useTeams\": true"), "los equipos reales están activos");
+		check(json.contains("\"showHealth\": true"), "la vida en el tab está activa");
 		check(json.contains("[Miembro]") && json.contains("[MOD]") && json.contains("[Invitado+]"), "rangos por defecto");
 		check(json.contains("\"maxVisibleMedals\": 3"), "máximo de medallas visibles");
 		check(json.contains("\"profileNotesMaxLength\": 256"), "límite de notas");
@@ -356,7 +357,19 @@ public final class StarlightDevTest {
 		String viewer = encode(server, ProfileScreens.view(profileName, ProfileService.viewLines(server, profileId, profileName, true)));
 		check(viewer.contains("Perfil de PerfilTest"), "título del perfil");
 		String medalsDialog = encode(server, ProfileScreens.medallero(server, profileId));
-		check(medalsDialog.contains("Ocultar todas"), "el medallero ofrece ocultar todas");
+		check(medalsDialog.contains("Ocultar todas") && medalsDialog.contains("Mostrar todas") && medalsDialog.contains("Listo"), "el medallero cierra con Listo");
+		check(medalsDialog.contains("Visibles:") && medalsDialog.contains("Clic en una medalla para mostrarla u ocultarla"), "el medallero muestra el cupo y la pista");
+		check(medalsDialog.contains("columns:3"), "el medallero usa tres columnas");
+		check(!medalsDialog.contains("\u2192"), "ya no hay un botón por cada posición");
+		check("Máximo 3 visibles".equals(MedalDisplay.fullMessage().getString()), "aviso de cupo");
+		check(MedalDisplay.fullMessage().getStyle().getColor() != null && MedalDisplay.fullMessage().getStyle().getColor().getValue() == 0xFF5555, "el aviso es rojo");
+		StoredPlayer rows = new StoredPlayer();
+		rows.medals.add(new MedalGrant("leyenda", Optional.empty()));
+		rows.medals.add(new MedalGrant("serendipia", Optional.empty()));
+		rows.medals.add(new MedalGrant("filantropia", Optional.empty()));
+		rows.visibleMedals.add("filantropia");
+		rows.medalVisibilitySet = true;
+		check(java.util.List.of("filantropia", "leyenda", "serendipia").equals(MedalDisplay.dialogOrder(rows, System.currentTimeMillis()).stream().map(MedalGrant::id).toList()), "visibles primero y ocultas por nombre");
 
 		Tag encodedPlayer = StoredPlayer.CODEC.encodeStart(NbtOps.INSTANCE, data.players().get(profileId)).getOrThrow(IllegalStateException::new);
 		StoredPlayer loaded = StoredPlayer.CODEC.parse(NbtOps.INSTANCE, encodedPlayer).getOrThrow(IllegalStateException::new);
@@ -373,6 +386,9 @@ public final class StarlightDevTest {
 		checkParses(server, "perfil");
 		checkParses(server, "perfil ver PerfilTest");
 		checkParses(server, "perfil medalla mostrar leyenda 2");
+		checkParses(server, "perfil medalla alternar leyenda");
+		checkParses(server, "perfil medalla subir leyenda");
+		checkParses(server, "perfil medalla bajar leyenda");
 		runCommand(server, "perfil ver PerfilTest");
 		runCommand(server, "medallas");
 		runCommand(server, "perfil");
@@ -445,6 +461,8 @@ public final class StarlightDevTest {
 
 		UUID opId = UUID.fromString("66666666-7777-8888-9999-aaaaaaaaaaaa");
 		data.rememberName(opId, "OpTest");
+		data.setExplicitRank(opId, "OpTest", null);
+		server.getPlayerList().deop(new NameAndId(opId, "OpTest"));
 		server.getPlayerList().op(new NameAndId(opId, "OpTest"), Optional.of(net.minecraft.server.permissions.LevelBasedPermissionSet.forLevel(net.minecraft.server.permissions.PermissionLevel.byId(1))), Optional.empty());
 		check("miembro".equals(dev.isnom.starlight.rank.Ranks.effectiveId(server, opId, "OpTest")), "un op por debajo del nivel no es admin");
 		server.getPlayerList().op(new NameAndId(opId, "OpTest"), Optional.of(net.minecraft.server.permissions.LevelBasedPermissionSet.forLevel(net.minecraft.server.permissions.PermissionLevel.byId(2))), Optional.empty());
@@ -470,6 +488,34 @@ public final class StarlightDevTest {
 		Tag ranked = StoredPlayer.CODEC.encodeStart(net.minecraft.nbt.NbtOps.INSTANCE, data.players().get(opId)).getOrThrow(IllegalStateException::new);
 		StoredPlayer rankedLoaded = StoredPlayer.CODEC.parse(net.minecraft.nbt.NbtOps.INSTANCE, ranked).getOrThrow(IllegalStateException::new);
 		check("mod".equals(rankedLoaded.explicitRank), "el rango asignado sobrevive al codec");
+
+		var board = server.getScoreboard();
+		net.minecraft.world.scores.Objective other = board.getObjective("otro_lista");
+		if (other == null) {
+			other = board.addObjective("otro_lista", net.minecraft.world.scores.criteria.ObjectiveCriteria.DUMMY, Component.literal("Otro"), net.minecraft.world.scores.criteria.ObjectiveCriteria.RenderType.INTEGER, false, null);
+		}
+		board.setDisplayObjective(net.minecraft.world.scores.DisplaySlot.LIST, other);
+		StarlightConfig.get().tab().showHealth = Boolean.TRUE;
+		StarlightConfig.get().tab().forceHealth = Boolean.FALSE;
+		dev.isnom.starlight.display.TabHealth.apply(server);
+		check(board.getDisplayObjective(net.minecraft.world.scores.DisplaySlot.LIST) == other, "no pisa otro objetivo de la lista");
+		StarlightConfig.get().tab().forceHealth = Boolean.TRUE;
+		dev.isnom.starlight.display.TabHealth.apply(server);
+		net.minecraft.world.scores.Objective vida = board.getObjective("starlight_vida");
+		check(vida != null && vida.getCriteria() == net.minecraft.world.scores.criteria.ObjectiveCriteria.HEALTH, "criterio health");
+		check(vida.getRenderType() == net.minecraft.world.scores.criteria.ObjectiveCriteria.RenderType.HEARTS, "los corazones");
+		check(board.getDisplayObjective(net.minecraft.world.scores.DisplaySlot.LIST) == vida, "forceHealth pone la vida");
+		StarlightConfig.get().tab().showHealth = Boolean.FALSE;
+		StarlightConfig.get().tab().forceHealth = Boolean.FALSE;
+		dev.isnom.starlight.display.TabHealth.apply(server);
+		check(board.getDisplayObjective(net.minecraft.world.scores.DisplaySlot.LIST) == null, "showHealth false quita solo el nuestro");
+		board.setDisplayObjective(net.minecraft.world.scores.DisplaySlot.LIST, other);
+		dev.isnom.starlight.display.TabHealth.apply(server);
+		check(board.getDisplayObjective(net.minecraft.world.scores.DisplaySlot.LIST) == other, "showHealth false no quita un objetivo ajeno");
+		StarlightConfig.get().tab().showHealth = Boolean.TRUE;
+		board.setDisplayObjective(net.minecraft.world.scores.DisplaySlot.LIST, null);
+		dev.isnom.starlight.display.TabHealth.apply(server);
+		check(board.getDisplayObjective(net.minecraft.world.scores.DisplaySlot.LIST) == vida, "con el slot libre se muestran los corazones");
 	}
 
 	private static Component find(Component root, String text) {

@@ -34,6 +34,7 @@ public final class StarlightConfig {
 	public Map<String, LevelEntry> levels = new LinkedHashMap<>();
 	public Map<String, MedalEntry> medals = new LinkedHashMap<>();
 	public RankSettings ranks;
+	public TabSettings tab;
 
 	public static StarlightConfig get() {
 		return instance;
@@ -98,6 +99,12 @@ public final class StarlightConfig {
 			loaded.ranks = RankSettings.createDefault();
 			rewrite = true;
 		} else if (normalizeRanks(loaded.ranks)) {
+			rewrite = true;
+		}
+		if (loaded.tab == null) {
+			loaded.tab = new TabSettings();
+			rewrite = true;
+		} else if (normalizeTab(loaded.tab)) {
 			rewrite = true;
 		}
 		if (loaded.skinFetch == null) {
@@ -206,6 +213,13 @@ public final class StarlightConfig {
 		return ranks;
 	}
 
+	public TabSettings tab() {
+		if (tab == null) {
+			tab = new TabSettings();
+		}
+		return tab;
+	}
+
 	public RankEntry rank(String id) {
 		RankSettings settings = ranks();
 		if (settings.entries == null || id == null) {
@@ -249,6 +263,19 @@ public final class StarlightConfig {
 			loaded.ranks = RankSettings.createDefault();
 			changed = true;
 		} else if (normalizeRanks(loaded.ranks)) {
+			changed = true;
+		}
+		return changed;
+	}
+
+	private static boolean normalizeTab(TabSettings tab) {
+		boolean changed = false;
+		if (tab.showHealth == null) {
+			tab.showHealth = Boolean.TRUE;
+			changed = true;
+		}
+		if (tab.forceHealth == null) {
+			tab.forceHealth = Boolean.FALSE;
 			changed = true;
 		}
 		return changed;
@@ -363,6 +390,7 @@ public final class StarlightConfig {
 			"Jugador legendario de Starlight y Redstorm. Su historia ya forma parte del mapa."
 		));
 		config.ranks = RankSettings.createDefault();
+		config.tab = new TabSettings();
 		return config;
 	}
 }

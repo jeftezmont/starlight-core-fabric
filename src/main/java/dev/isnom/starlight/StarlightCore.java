@@ -7,6 +7,7 @@ import dev.isnom.starlight.command.StarlightAdminCommands;
 import dev.isnom.starlight.command.StarlightCommands;
 import dev.isnom.starlight.config.StarlightConfig;
 import dev.isnom.starlight.display.DisplayTeams;
+import dev.isnom.starlight.display.TabHealth;
 import dev.isnom.starlight.pvp.PvpGuard;
 import dev.isnom.starlight.skin.SkinService;
 import dev.isnom.starlight.test.StarlightDevTest;
@@ -30,6 +31,7 @@ public final class StarlightCore implements ModInitializer {
 		StarlightAdminCommands.register();
 		PvpGuard.register();
 		DisplayTeams.register();
+		TabHealth.register();
 		ServerLifecycleEvents.SERVER_STARTED.register(StarlightDevTest::onServerStarted);
 		LOGGER.info("Starlight Core listo (solo servidor). Marca: {}", StarlightConfig.get().brand());
 	}

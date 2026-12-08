@@ -127,7 +127,7 @@ Cada jugador decide qué medallas se ven:
 
 `/medallas` lista las propias, con la posición de las visibles. Una medalla nueva se muestra sola si aún hay hueco (menos de 3 visibles y no está activo «ocultar todas»). Si ya hay 3, el comando responde que hay que ocultar una antes. `mostrar-todas` vuelve a enseñar hasta 3, en el orden en que se concedieron. Ocultarlas no las quita: `/medalla quitar` sí.
 
-El mismo ajuste está en el Medallero de `/perfil`: cada medalla tiene mostrar/ocultar y las posiciones 1, 2 y 3, más «Ocultar todas».
+El mismo ajuste está en el Medallero de `/perfil`. Arriba se ve cómo quedas (cabeza, rango, nombre y medallas visibles) y «Visibles: N/3». Cada medalla es una fila de tres botones: ✔ para mostrarla (en su color y con su puesto) o ✖ para ocultarla (en gris); ▲ y ▼ cambian el orden. Si ya hay 3 visibles, el clic responde en rojo «Máximo 3 visibles». Abajo: «Ocultar todas», «Mostrar todas» y «Listo». Las visibles van primero, en su orden; las ocultas, por nombre.
 
 ## Rangos
 
@@ -216,6 +216,7 @@ La cabeza se puede apagar con `"chatHead": false`. En el chat solo se decora el 
 - `maxVisibleMedals`: cuántas medallas se dibujan a la vez (3).
 - `profileNotesMaxLength`: máximo de caracteres de las notas del perfil (256).
 - `ranks`: `useTeams`, `teamColor`, `opLevel`, `defaultRank`, `opRank` y `entries` (`label`, `color`, `bold`, `existingTeam`).
+- `tab.showHealth`: corazones de vida en la lista TAB (true). Crea el objetivo `starlight_vida` (criterio `health`, dibujo de corazones) y lo pone en el slot `list` al arrancar. Si ese slot ya tiene otro objetivo, no lo pisa y avisa en consola, salvo `tab.forceHealth` en true. Si `showHealth` es false, quita el slot solo cuando el objetivo mostrado es `starlight_vida`.
 - `levels`: nombre, icono, color `#RRGGBB` y descripción de cada nivel. Los cinco ids son fijos porque el PvP pacífico depende de `sin_pranks`.
 - `medals`: medallas. Campos: `name`, `icon`, `color`, `bold`, `description`.
 
@@ -225,7 +226,7 @@ La cabeza se puede apagar con `"chatHead": false`. En el chat solo se decora el 
 
 Los botones: Marcar base (bloque y dimensión actuales), Eliminar base, Marcar portal, Eliminar portal, Cambiar nivel de pranks, Medallero, Hecho y Cancelar. Hecho y el resto de acciones envían las casillas al servidor con un click personalizado (`starlight_core:perfil`). El texto se limpia: se quitan `§` y los caracteres de control, salvo el salto de línea. Un cumpleaños que no sea `dd/mm` no se guarda y el diálogo avisa. Cancelar cierra sin guardar.
 
-Cambiar nivel abre otro diálogo con los niveles y las mismas reglas que `/prank nivel`, incluido el mensaje de los 7 días. Ahí también está el `+`, con la espera y el combate de `/prank pvp`. El Medallero lista las medallas que tienes, con mostrar/ocultar, la posición 1/2/3 y «Ocultar todas».
+Cambiar nivel abre otro diálogo con los niveles y las mismas reglas que `/prank nivel`, incluido el mensaje de los 7 días. Ahí también está el `+`, con la espera y el combate de `/prank pvp`. El Medallero muestra la vista previa y, en tres columnas, cada medalla con mostrar/ocultar y las flechas de orden.
 
 `/perfil ver` y `/perfil ver <nick>` abren **Perfil de &lt;nick&gt;**, en aguamarina: cumpleaños, notas, base y portal (solo si comparte la ubicación, o si quien mira es operador), el rango (el prefijo del equipo, con su color) y el medallero (el icono de prank y las medallas visibles; un operador ve también las ocultas). El autocompletado incluye a quien está conectado y a quien ya tiene datos. Funciona con el jugador desconectado. Si el diálogo no se puede abrir, o el comando lo usa la consola, el mismo texto sale en el chat. Base, portal, notas, cumpleaños, si se comparte la ubicación y qué medallas se ven quedan en los datos del mundo, por UUID.
 
@@ -284,7 +285,9 @@ Duration examples: `7d`, `12h`, `1d12h`. Omit it for a permanent medal. Give the
 
 Players choose which medals show, up to 3, in their own order. The others stay owned but hidden. `/medallas` lists that. `/medallas mostrar <medal> [position]`, `/medallas ocultar <medal>`, `/medallas orden <m1> [m2] [m3]`, `/medallas ocultar-todas` and `/medallas mostrar-todas` change it. A newly granted medal is shown automatically when fewer than 3 are visible and “hide all” is off. Chat, tab and the nametag use only that visible list.
 
-`/perfil` opens the vanilla dialog **Editando tu perfil** (yellow). Read-only rows: base, portal, and the prank level (colored ☠ or ☠+, with hover). Inputs: notes (multiline, `profileNotesMaxLength`, default 256), birthday (`dd/mm`), and “Compartir ubicación” (on by default). Buttons mark or clear the base and the portal, open the prank-level picker (same rules as `/prank nivel`, including the 7-day lock) with the `+` toggle (same rules as `/prank pvp`), open the medal case, save (Hecho) or cancel. Hecho sends the inputs to the server as a custom click (`starlight_core:perfil`). Text is sanitized (section signs and control characters are removed; newlines in notes stay). An invalid birthday is rejected.
+`/perfil` opens the vanilla dialog **Editando tu perfil** (yellow). Read-only rows: base, portal, and the prank level (colored ☠ or ☠+, with hover). Inputs: notes (multiline, `profileNotesMaxLength`, default 256), birthday (`dd/mm`), and “Compartir ubicación” (on by default). Buttons mark or clear the base and the portal, open the prank-level picker (same rules as `/prank nivel`, including the 7-day lock) with the `+` toggle (same rules as `/prank pvp`), open the medal case, save (Hecho) or cancel. The medal case is three columns: a preview of head, rank, name and visible medals, then one row per medal (`✔` show / `✖` hide, `▲` / `▼` to reorder). Visible medals come first; hidden ones follow by name. A fourth medal answers in red, “Máximo 3 visibles”. Hecho sends the inputs to the server as a custom click (`starlight_core:perfil`). Text is sanitized (section signs and control characters are removed; newlines in notes stay). An invalid birthday is rejected.
+
+`tab.showHealth` (default true) creates the scoreboard objective `starlight_vida` with the `health` criterion and heart render, and displays it in the TAB list on startup. If another objective already owns that slot, it is left alone and a warning is logged, unless `tab.forceHealth` is true. Turning `showHealth` off clears the slot only when it is `starlight_vida`.
 
 `/perfil ver` and `/perfil ver <nick>` open the read-only dialog **Perfil de &lt;nick&gt;** (aqua): birthday, notes, base and portal when the player shares their location or the viewer is an operator, the team prefix in its own color, and the medal row (prank icon plus visible medals; operators also see hidden ones). Names tab-complete, including offline players stored on the server. If a dialog cannot be shown, the same text is sent in chat. Notes, birthday, sharing, base, portal and medal visibility are stored with the rest of the player data.
 
