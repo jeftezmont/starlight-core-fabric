@@ -4,6 +4,8 @@
 
 Mod de **solo servidor** para Minecraft Java 26.4. Los clientes vanilla entran sin instalar nada: el mod no añade bloques, objetos ni registros sincronizados, y `fabric.mod.json` declara `"environment": "server"`.
 
+> ¿Tu servidor sigue en Minecraft 26.3? Usa [Starlight Core 1.1.0](https://github.com/jeftezmont/starlight-core-fabric/releases/tag/v1.1.0). La 1.2.0 es solo para 26.4.
+
 Cada jugador tiene un nivel de prank (inspirado en EliteCraft 4) y puede acumular medallas. El orden, en el chat, en la lista y en el nametag, es: prefijo del equipo, nombre, un espacio, icono del nivel y medallas. La cabeza solo va en el chat, delante de todo. El prefijo y el sufijo del equipo vanilla se conservan. Quien está en **Sin pranks** no hace ni recibe daño de otros jugadores.
 
 Autor: **Jefté Montenegro / ISNOM**. Código: [github.com/jeftezmont/starlight-core-fabric](https://github.com/jeftezmont/starlight-core-fabric).
@@ -235,6 +237,8 @@ Cambiar nivel abre otro diálogo con los niveles y las mismas reglas que `/prank
 ## English
 
 Server-side Fabric mod for Minecraft Java 26.4. Source and homepage: https://github.com/jeftezmont/starlight-core-fabric. Author: Jefté Montenegro / ISNOM. Vanilla clients join without a client mod (`"environment": "server"`). The mod adds no synced blocks or items.
+
+> Still on Minecraft 26.3? Use [Starlight Core 1.1.0](https://github.com/jeftezmont/starlight-core-fabric/releases/tag/v1.1.0). Version 1.2.0 targets 26.4 only.
 
 It runs on ISNOM's Minecraft servers, Starlight and Redstorm, and it is free for anyone to use (MIT). Donations: https://paypal.me/isnom
 
