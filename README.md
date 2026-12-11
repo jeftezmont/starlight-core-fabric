@@ -2,7 +2,7 @@
 
 [![GitHub stars](https://img.shields.io/github/stars/jeftezmont/starlight-core-fabric?style=social)](https://github.com/jeftezmont/starlight-core-fabric)
 
-Mod de **solo servidor** para Minecraft Java 26.3. Los clientes vanilla entran sin instalar nada: el mod no añade bloques, objetos ni registros sincronizados, y `fabric.mod.json` declara `"environment": "server"`.
+Mod de **solo servidor** para Minecraft Java 26.4. Los clientes vanilla entran sin instalar nada: el mod no añade bloques, objetos ni registros sincronizados, y `fabric.mod.json` declara `"environment": "server"`.
 
 Cada jugador tiene un nivel de prank (inspirado en EliteCraft 4) y puede acumular medallas. El orden, en el chat, en la lista y en el nametag, es: prefijo del equipo, nombre, un espacio, icono del nivel y medallas. La cabeza solo va en el chat, delante de todo. El prefijo y el sufijo del equipo vanilla se conservan. Quien está en **Sin pranks** no hace ni recibe daño de otros jugadores.
 
@@ -16,18 +16,18 @@ Si te sirve, dale una ⭐ al repo: nos ayuda mucho.
 
 | Pieza | Versión |
 | --- | --- |
-| Minecraft Java | 26.3 |
+| Minecraft Java | 26.4 |
 | Java | 25 |
 | Fabric Loader | 0.20.1 |
-| Fabric API | 0.169.0+26.3 |
-| Loom | 1.19-SNAPSHOT |
+| Fabric API | 0.169.2+26.4 |
+| Loom | 1.20.1 |
 
-Versiones tomadas de [fabricmc.net/develop](https://fabricmc.net/develop) para 26.3. Yarn no publica mappings de 26.3: el juego ya viene sin ofuscar y el proyecto usa los nombres de Mojang. No hay línea `mappings` en Gradle.
+Versiones tomadas de [fabricmc.net/develop](https://fabricmc.net/develop) para 26.4. Yarn no publica mappings de 26.4: el juego ya viene sin ofuscar y el proyecto usa los nombres de Mojang. No hay línea `mappings` en Gradle.
 
 ## Instalación
 
-1. Monta un servidor dedicado de Fabric 26.3 con Loader 0.20.1.
-2. Coloca en `mods/` el jar de Fabric API `0.169.0+26.3` y `starlight_core-1.0.0.jar`.
+1. Monta un servidor dedicado de Fabric 26.4 con Loader 0.20.1.
+2. Coloca en `mods/` el jar de Fabric API `0.169.2+26.4` y `starlight_core-1.2.0.jar`.
 3. No hace falta ningún mod en el cliente.
 4. Arranca el servidor. La primera vez se crea `config/starlight_core.json`.
 5. Los datos de cada UUID se guardan en el mundo (`data/`, estado persistente) y sobreviven a un reinicio.
@@ -40,7 +40,7 @@ El nivel por defecto es **Sin pranks**. Hasta que alguien con permiso lo cambie,
 ./gradlew build
 ```
 
-El jar queda en `build/libs/starlight_core-1.0.0.jar`.
+El jar queda en `build/libs/starlight_core-1.2.0.jar`.
 
 Para abrir un servidor de desarrollo:
 
@@ -186,7 +186,7 @@ Si alguien ya está en un equipo que no creó este mod (`/team` u otro mod), no 
 
 ## Marca en F3
 
-Por defecto el cliente muestra **Starlight Core (ISNOM) 26.3** en dorado y negrita. La config guarda `&6&lStarlight Core (ISNOM) 26.3&r`; al enviarla, cada `&` seguido de un código de formato se convierte en `§`, que es lo que pinta la pantalla F3. También se pueden escribir los `§` directamente.
+Por defecto el cliente muestra **Starlight Core (ISNOM) 26.4** en dorado y negrita. La config guarda `&6&lStarlight Core (ISNOM) 26.4&r`; al enviarla, cada `&` seguido de un código de formato se convierte en `§`, que es lo que pinta la pantalla F3. También se pueden escribir los `§` directamente.
 
 ## Cuentas premium, offline, EasyAuth y skins
 
@@ -234,7 +234,7 @@ Cambiar nivel abre otro diálogo con los niveles y las mismas reglas que `/prank
 
 ## English
 
-Server-side Fabric mod for Minecraft Java 26.3. Source and homepage: https://github.com/jeftezmont/starlight-core-fabric. Author: Jefté Montenegro / ISNOM. Vanilla clients join without a client mod (`"environment": "server"`). The mod adds no synced blocks or items.
+Server-side Fabric mod for Minecraft Java 26.4. Source and homepage: https://github.com/jeftezmont/starlight-core-fabric. Author: Jefté Montenegro / ISNOM. Vanilla clients join without a client mod (`"environment": "server"`). The mod adds no synced blocks or items.
 
 It runs on ISNOM's Minecraft servers, Starlight and Redstorm, and it is free for anyone to use (MIT). Donations: https://paypal.me/isnom
 
@@ -254,13 +254,13 @@ A player who is already on a team this mod did not create is not moved. Rank and
 
 ### Build and install
 
-Use Java 25, Fabric Loader 0.20.1, Fabric API `0.169.0+26.3`, Loom `1.19-SNAPSHOT`. Those are the 26.3 versions from fabricmc.net/develop. Yarn has no 26.3 build; the game ships unobfuscated, so the project uses Mojang names and no mappings line.
+Use Java 25, Fabric Loader 0.20.1, Fabric API `0.169.2+26.4`, Loom `1.20.1`. Those are the 26.4 versions from fabricmc.net/develop. Yarn has no 26.4 build; the game ships unobfuscated, so the project uses Mojang names and no mappings line.
 
 ```bash
 ./gradlew build
 ```
 
-Put `build/libs/starlight_core-1.1.0.jar` and Fabric API in the server `mods/` folder. Nothing goes on the client. Player data is stored by UUID in the world save.
+Put `build/libs/starlight_core-1.2.0.jar` and Fabric API in the server `mods/` folder. Nothing goes on the client. Player data is stored by UUID in the world save.
 
 ### Commands
 
@@ -303,4 +303,4 @@ The chat head is built at message time from the live profile. A `textures` prope
 
 Chat decoration changes only the chat-type sender name, not the signed body, so a premium chat session still validates. Unsigned messages from players without a session get the same formatting.
 
-The F3 brand defaults to gold bold `§6§lStarlight Core (ISNOM) 26.3§r`. The config stores `&6&lStarlight Core (ISNOM) 26.3&r`; `&` format codes are translated to `§` before the brand is sent.
+The F3 brand defaults to gold bold `§6§lStarlight Core (ISNOM) 26.4§r`. The config stores `&6&lStarlight Core (ISNOM) 26.4&r`; `&` format codes are translated to `§` before the brand is sent.

@@ -1,6 +1,6 @@
 package dev.isnom.starlight.command;
 
-import com.mojang.brigadier.arguments.StringArgumentType;
+import net.minecraft.commands.arguments.StringArgument;
 import com.mojang.brigadier.context.CommandContext;
 import com.mojang.brigadier.exceptions.CommandSyntaxException;
 import com.mojang.brigadier.exceptions.SimpleCommandExceptionType;
@@ -10,12 +10,14 @@ import dev.isnom.starlight.display.DisplayTeams;
 import dev.isnom.starlight.identity.PlayerIdentity;
 import dev.isnom.starlight.rank.Ranks;
 import net.fabricmc.fabric.api.command.v2.CommandRegistrationCallback;
+import net.fabricmc.fabric.api.permission.v1.PermissionContext;
+import net.fabricmc.fabric.api.permission.v1.PermissionPredicates;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
-import net.minecraft.commands.SharedSuggestionProvider;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.server.permissions.PermissionLevel;
 import net.minecraft.server.players.NameAndId;
 
 import java.util.Optional;
@@ -31,13 +33,13 @@ public final class RankCommands {
 				.executes(RankCommands::viewSelf)
 				.then(playerArgument().executes(RankCommands::viewOther)))
 			.then(Commands.literal("set")
-				.requires(Ranks::canManage)
+				.requires(rankManagers())
 				.then(playerArgument()
-					.then(Commands.argument("rango", StringArgumentType.word())
-						.suggests((context, builder) -> SharedSuggestionProvider.suggest(StarlightConfig.get().ranks().entries.keySet(), builder))
+					.then(Commands.argument("rango", StringArgument.word())
+						.suggests(CommandSuggestions.ranks())
 						.executes(RankCommands::set))))
 			.then(Commands.literal("quitar")
-				.requires(Ranks::canManage)
+				.requires(rankManagers())
 				.then(playerArgument().executes(RankCommands::clear)))));
 	}
 
@@ -65,7 +67,7 @@ public final class RankCommands {
 	}
 
 	private static int set(CommandContext<CommandSourceStack> context) throws CommandSyntaxException {
-		String rankId = StringArgumentType.getString(context, "rango");
+		String rankId = StringArgument.getString(context, "rango");
 		if (StarlightConfig.get().rank(rankId) == null) {
 			context.getSource().sendFailure(Component.literal("No existe el rango «" + rankId + "». Rangos: " + String.join(", ", StarlightConfig.get().ranks().entries.keySet()) + "."));
 			return 0;
@@ -100,13 +102,30 @@ public final class RankCommands {
 		}
 	}
 
+	private static java.util.function.Predicate<CommandSourceStack> rankManagers() {
+		return PermissionPredicates.custom(context -> {
+			if (context.permissionLevel().isEqualOrHigherThan(PermissionLevel.byId(StarlightConfig.get().ranks().opLevel()))) {
+				return true;
+			}
+			CommandSourceStack source = context.orElse(PermissionContext.COMMAND_SOURCE_STACK, null);
+			if (source == null) {
+				return false;
+			}
+			ServerPlayer player = source.getPlayer();
+			if (player == null) {
+				return false;
+			}
+			return "admin".equals(Ranks.effectiveId(source.getServer(), player.getUUID(), player.getGameProfile().name()));
+		}, false);
+	}
+
 	private static com.mojang.brigadier.builder.RequiredArgumentBuilder<CommandSourceStack, String> playerArgument() {
-		return Commands.argument("jugador", StringArgumentType.word())
-			.suggests((context, builder) -> SharedSuggestionProvider.suggest(PlayerIdentity.knownNames(context.getSource().getServer()), builder));
+		return Commands.argument("jugador", StringArgument.word())
+			.suggests(CommandSuggestions.knownNames());
 	}
 
 	private static NameAndId resolve(CommandContext<CommandSourceStack> context) throws CommandSyntaxException {
-		String name = StringArgumentType.getString(context, "jugador");
+		String name = StringArgument.getString(context, "jugador");
 		Optional<NameAndId> resolved = PlayerIdentity.resolveKnown(context.getSource().getServer(), name);
 		if (resolved.isEmpty()) {
 			throw new SimpleCommandExceptionType(Component.literal(PlayerIdentity.unknownMessage(context.getSource().getServer(), name))).create();

@@ -1,7 +1,7 @@
 package dev.isnom.starlight.command;
 
-import com.mojang.brigadier.arguments.IntegerArgumentType;
-import com.mojang.brigadier.arguments.StringArgumentType;
+import net.minecraft.commands.arguments.IntegerArgument;
+import net.minecraft.commands.arguments.StringArgument;
 import com.mojang.brigadier.context.CommandContext;
 import com.mojang.brigadier.exceptions.CommandSyntaxException;
 import dev.isnom.starlight.config.StarlightConfig;
@@ -16,7 +16,6 @@ import dev.isnom.starlight.profile.ProfileService;
 import net.fabricmc.fabric.api.command.v2.CommandRegistrationCallback;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
-import net.minecraft.commands.SharedSuggestionProvider;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
@@ -34,8 +33,8 @@ public final class ProfileCommands {
 			.executes(ProfileCommands::edit)
 			.then(Commands.literal("ver")
 				.executes(ProfileCommands::viewSelf)
-				.then(Commands.argument("jugador", StringArgumentType.word())
-					.suggests((context, builder) -> SharedSuggestionProvider.suggest(PlayerIdentity.knownNames(context.getSource().getServer()), builder))
+				.then(Commands.argument("jugador", StringArgument.word())
+					.suggests(CommandSuggestions.knownNames())
 					.executes(ProfileCommands::viewOther)))
 			.then(Commands.literal("base")
 				.executes(context -> spot(context, false, false))
@@ -45,32 +44,32 @@ public final class ProfileCommands {
 				.then(Commands.literal("borrar").executes(context -> spot(context, true, true))))
 			.then(Commands.literal("nivel")
 				.executes(context -> openLevel(context))
-				.then(Commands.argument("nivel", StringArgumentType.word())
-					.suggests((context, builder) -> SharedSuggestionProvider.suggest(StarlightConfig.get().levels.keySet(), builder))
+				.then(Commands.argument("nivel", StringArgument.word())
+					.suggests(CommandSuggestions.levels())
 					.executes(ProfileCommands::setLevel)))
 			.then(Commands.literal("pvp").executes(ProfileCommands::togglePvp))
 			.then(Commands.literal("medallero").executes(ProfileCommands::openMedals))
 			.then(Commands.literal("medalla")
 				.then(Commands.literal("mostrar")
-					.then(Commands.argument("medalla", StringArgumentType.word())
+					.then(Commands.argument("medalla", StringArgument.word())
 						.suggests(MedalCommands.ownedMedals())
 						.executes(context -> showMedal(context, false))
-						.then(Commands.argument("posicion", IntegerArgumentType.integer(1))
+						.then(Commands.argument("posicion", IntegerArgument.integer(1))
 							.executes(context -> showMedal(context, true)))))
 				.then(Commands.literal("ocultar")
-					.then(Commands.argument("medalla", StringArgumentType.word())
+					.then(Commands.argument("medalla", StringArgument.word())
 						.suggests(MedalCommands.ownedMedals())
 						.executes(ProfileCommands::hideMedal)))
 				.then(Commands.literal("alternar")
-					.then(Commands.argument("medalla", StringArgumentType.word())
+					.then(Commands.argument("medalla", StringArgument.word())
 						.suggests(MedalCommands.ownedMedals())
 						.executes(ProfileCommands::toggleMedal)))
 				.then(Commands.literal("subir")
-					.then(Commands.argument("medalla", StringArgumentType.word())
+					.then(Commands.argument("medalla", StringArgument.word())
 						.suggests(MedalCommands.ownedMedals())
 						.executes(context -> moveMedal(context, -1))))
 				.then(Commands.literal("bajar")
-					.then(Commands.argument("medalla", StringArgumentType.word())
+					.then(Commands.argument("medalla", StringArgument.word())
 						.suggests(MedalCommands.ownedMedals())
 						.executes(context -> moveMedal(context, 1)))))
 			.then(Commands.literal("ocultar-todas").executes(context -> hideAll(context)))
@@ -96,7 +95,7 @@ public final class ProfileCommands {
 	}
 
 	private static int viewOther(CommandContext<CommandSourceStack> context) throws CommandSyntaxException {
-		String name = StringArgumentType.getString(context, "jugador");
+		String name = StringArgument.getString(context, "jugador");
 		Optional<NameAndId> resolved = PlayerIdentity.resolveStored(context.getSource().getServer(), name);
 		if (resolved.isEmpty()) {
 			context.getSource().sendFailure(Component.literal("No se encontró al jugador «" + name + "». Tiene que haber entrado al menos una vez; no se consulta a Mojang."));
@@ -150,7 +149,7 @@ public final class ProfileCommands {
 		if (player == null) {
 			return 0;
 		}
-		ProfileService.Notice notice = ProfileService.setOwnLevel(player, StringArgumentType.getString(context, "nivel"));
+		ProfileService.Notice notice = ProfileService.setOwnLevel(player, StringArgument.getString(context, "nivel"));
 		if (notice.ok()) {
 			context.getSource().sendSuccess(() -> notice.message(), false);
 		} else {
@@ -189,8 +188,8 @@ public final class ProfileCommands {
 		if (player == null) {
 			return 0;
 		}
-		String medalId = StringArgumentType.getString(context, "medalla");
-		Integer position = positioned ? IntegerArgumentType.getInteger(context, "posicion") : null;
+		String medalId = StringArgument.getString(context, "medalla");
+		Integer position = positioned ? IntegerArgument.getInteger(context, "posicion") : null;
 		return mutate(context, player, MedalDisplay.show(stored(context, player), medalId, position, System.currentTimeMillis()), true);
 	}
 
@@ -199,7 +198,7 @@ public final class ProfileCommands {
 		if (player == null) {
 			return 0;
 		}
-		String medalId = StringArgumentType.getString(context, "medalla");
+		String medalId = StringArgument.getString(context, "medalla");
 		long now = System.currentTimeMillis();
 		StoredPlayer stored = stored(context, player);
 		boolean shown = MedalDisplay.visible(stored, now).stream().anyMatch(grant -> grant.id().equals(medalId));
@@ -233,7 +232,7 @@ public final class ProfileCommands {
 		if (player == null) {
 			return 0;
 		}
-		String medalId = StringArgumentType.getString(context, "medalla");
+		String medalId = StringArgument.getString(context, "medalla");
 		long now = System.currentTimeMillis();
 		StoredPlayer stored = stored(context, player);
 		List<MedalGrant> visible = MedalDisplay.visible(stored, now);
@@ -259,7 +258,7 @@ public final class ProfileCommands {
 		if (player == null) {
 			return 0;
 		}
-		String medalId = StringArgumentType.getString(context, "medalla");
+		String medalId = StringArgument.getString(context, "medalla");
 		String error = MedalDisplay.hide(stored(context, player), medalId, System.currentTimeMillis());
 		if (error != null) {
 			context.getSource().sendFailure(Component.literal(error));
@@ -311,7 +310,7 @@ public final class ProfileCommands {
 		StarlightSavedData data = StarlightSavedData.get(context.getSource().getServer());
 		data.setDirty();
 		DisplayTeams.refresh(player);
-		String medalId = StringArgumentType.getString(context, "medalla");
+		String medalId = StringArgument.getString(context, "medalla");
 		StoredPlayer stored = data.players().get(player.getUUID());
 		int position = stored == null ? 0 : stored.visibleMedals.indexOf(medalId) + 1;
 		context.getSource().sendSuccess(() -> Component.literal("Medalla " + medalName(medalId) + " visible en la posición " + position + "."), false);

@@ -1,7 +1,7 @@
 package dev.isnom.starlight.command;
 
-import com.mojang.brigadier.arguments.IntegerArgumentType;
-import com.mojang.brigadier.arguments.StringArgumentType;
+import net.minecraft.commands.arguments.IntegerArgument;
+import net.minecraft.commands.arguments.StringArgument;
 import com.mojang.brigadier.context.CommandContext;
 import com.mojang.brigadier.suggestion.SuggestionProvider;
 import dev.isnom.starlight.config.MedalEntry;
@@ -15,7 +15,6 @@ import dev.isnom.starlight.text.BadgeRenderer;
 import net.fabricmc.fabric.api.command.v2.CommandRegistrationCallback;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
-import net.minecraft.commands.SharedSuggestionProvider;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.server.level.ServerPlayer;
@@ -31,23 +30,23 @@ public final class MedalCommands {
 		CommandRegistrationCallback.EVENT.register((dispatcher, buildContext, selection) -> dispatcher.register(Commands.literal("medallas")
 			.executes(MedalCommands::list)
 			.then(Commands.literal("mostrar")
-				.then(Commands.argument("medalla", StringArgumentType.word())
+				.then(Commands.argument("medalla", StringArgument.word())
 					.suggests(ownedMedals())
 					.executes(context -> show(context, false))
-					.then(Commands.argument("posicion", IntegerArgumentType.integer(1))
+					.then(Commands.argument("posicion", IntegerArgument.integer(1))
 						.executes(context -> show(context, true)))))
 			.then(Commands.literal("ocultar")
-				.then(Commands.argument("medalla", StringArgumentType.word())
+				.then(Commands.argument("medalla", StringArgument.word())
 					.suggests(ownedMedals())
 					.executes(MedalCommands::hide)))
 			.then(Commands.literal("orden")
-				.then(Commands.argument("m1", StringArgumentType.word())
+				.then(Commands.argument("m1", StringArgument.word())
 					.suggests(ownedMedals())
 					.executes(context -> order(context, 1))
-					.then(Commands.argument("m2", StringArgumentType.word())
+					.then(Commands.argument("m2", StringArgument.word())
 						.suggests(ownedMedals())
 						.executes(context -> order(context, 2))
-						.then(Commands.argument("m3", StringArgumentType.word())
+						.then(Commands.argument("m3", StringArgument.word())
 							.suggests(ownedMedals())
 							.executes(context -> order(context, 3))))))
 			.then(Commands.literal("ocultar-todas").executes(MedalCommands::hideAll))
@@ -55,15 +54,7 @@ public final class MedalCommands {
 	}
 
 	public static SuggestionProvider<CommandSourceStack> ownedMedals() {
-		return (context, builder) -> {
-			ServerPlayer player = context.getSource().getPlayer();
-			if (player == null) {
-				return builder.buildFuture();
-			}
-			StoredPlayer stored = StarlightSavedData.get(context.getSource().getServer()).players().get(player.getUUID());
-			List<String> ids = MedalDisplay.owned(stored, System.currentTimeMillis()).stream().map(MedalGrant::id).toList();
-			return SharedSuggestionProvider.suggest(ids, builder);
-		};
+		return CommandSuggestions.ownedMedals();
 	}
 
 	public static List<Component> describe(StoredPlayer stored, long now) {
@@ -108,8 +99,8 @@ public final class MedalCommands {
 		if (player == null) {
 			return 0;
 		}
-		String medalId = StringArgumentType.getString(context, "medalla");
-		Integer position = positioned ? IntegerArgumentType.getInteger(context, "posicion") : null;
+		String medalId = StringArgument.getString(context, "medalla");
+		Integer position = positioned ? IntegerArgument.getInteger(context, "posicion") : null;
 		StoredPlayer stored = StarlightSavedData.get(context.getSource().getServer()).getOrCreate(player.getUUID());
 		String error = MedalDisplay.show(stored, medalId, position, System.currentTimeMillis());
 		if (error != null) {
@@ -128,7 +119,7 @@ public final class MedalCommands {
 		if (player == null) {
 			return 0;
 		}
-		String medalId = StringArgumentType.getString(context, "medalla");
+		String medalId = StringArgument.getString(context, "medalla");
 		StoredPlayer stored = StarlightSavedData.get(context.getSource().getServer()).getOrCreate(player.getUUID());
 		String error = MedalDisplay.hide(stored, medalId, System.currentTimeMillis());
 		if (error != null) {
@@ -147,12 +138,12 @@ public final class MedalCommands {
 			return 0;
 		}
 		List<String> ids = new ArrayList<>();
-		ids.add(StringArgumentType.getString(context, "m1"));
+		ids.add(StringArgument.getString(context, "m1"));
 		if (count > 1) {
-			ids.add(StringArgumentType.getString(context, "m2"));
+			ids.add(StringArgument.getString(context, "m2"));
 		}
 		if (count > 2) {
-			ids.add(StringArgumentType.getString(context, "m3"));
+			ids.add(StringArgument.getString(context, "m3"));
 		}
 		StoredPlayer stored = StarlightSavedData.get(context.getSource().getServer()).getOrCreate(player.getUUID());
 		String error = MedalDisplay.order(stored, ids, System.currentTimeMillis());

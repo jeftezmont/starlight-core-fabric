@@ -6,7 +6,7 @@ import dev.isnom.starlight.config.StarlightConfig;
 import dev.isnom.starlight.data.StarlightSavedData;
 import dev.isnom.starlight.data.StoredPlayer;
 import net.minecraft.commands.CommandSourceStack;
-import net.minecraft.commands.Commands;
+import net.minecraft.commands.CommandPermissionLevels;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.server.MinecraftServer;
@@ -69,7 +69,7 @@ public final class Ranks {
 		if (permissions instanceof LevelBasedPermissionSet levels) {
 			return levels.level().isEqualOrHigherThan(required);
 		}
-		return Commands.LEVEL_GAMEMASTERS.check(permissions);
+		return CommandPermissionLevels.LEVEL_GAMEMASTERS.check(permissions);
 	}
 
 	public static boolean canManage(CommandSourceStack source) {

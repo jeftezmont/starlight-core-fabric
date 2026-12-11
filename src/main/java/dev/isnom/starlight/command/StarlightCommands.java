@@ -1,6 +1,6 @@
 package dev.isnom.starlight.command;
 
-import com.mojang.brigadier.arguments.StringArgumentType;
+import net.minecraft.commands.arguments.StringArgument;
 import com.mojang.brigadier.builder.RequiredArgumentBuilder;
 import com.mojang.brigadier.context.CommandContext;
 import com.mojang.brigadier.exceptions.CommandSyntaxException;
@@ -21,7 +21,6 @@ import net.fabricmc.fabric.api.command.v2.CommandRegistrationCallback;
 import net.fabricmc.fabric.api.permission.v1.PermissionPredicates;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
-import net.minecraft.commands.SharedSuggestionProvider;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.resources.Identifier;
@@ -48,13 +47,8 @@ public final class StarlightCommands {
 			dispatcher.register(Commands.literal("prank")
 				.executes(StarlightCommands::ownLevel)
 				.then(Commands.literal("nivel")
-					.then(Commands.argument("nivel", StringArgumentType.word())
-						.suggests((context, builder) -> SharedSuggestionProvider.suggest(
-							StarlightConfig.get().levels.keySet(),
-							builder,
-							id -> id,
-							id -> Component.literal(label(StarlightConfig.get().level(id), id))
-						))
+					.then(Commands.argument("nivel", StringArgument.word())
+						.suggests(CommandSuggestions.levels())
 						.executes(StarlightCommands::selfLevel)))
 				.then(Commands.literal("pvp")
 					.then(Commands.literal("on").executes(context -> selfPvp(context, true)))
@@ -66,13 +60,8 @@ public final class StarlightCommands {
 				.then(Commands.literal("set")
 					.requires(op("command/prank_set"))
 					.then(playerArgument()
-						.then(Commands.argument("nivel", StringArgumentType.word())
-							.suggests((context, builder) -> SharedSuggestionProvider.suggest(
-								StarlightConfig.get().levels.keySet(),
-								builder,
-								id -> id,
-								id -> Component.literal(label(StarlightConfig.get().level(id), id))
-							))
+						.then(Commands.argument("nivel", StringArgument.word())
+							.suggests(CommandSuggestions.levels())
 							.executes(context -> setLevel(context, false))
 							.then(Commands.literal("reiniciar").executes(context -> setLevel(context, true))))))
 				.then(Commands.literal("unlock")
@@ -87,35 +76,30 @@ public final class StarlightCommands {
 					.executes(StarlightCommands::listLevels))
 				.then(Commands.literal("migrar")
 					.requires(op("command/prank_migrar"))
-					.then(Commands.argument("de", StringArgumentType.word())
-						.suggests((context, builder) -> SharedSuggestionProvider.suggest(PlayerIdentity.knownNames(context.getSource().getServer()), builder))
-						.then(Commands.argument("a", StringArgumentType.word())
-							.suggests((context, builder) -> SharedSuggestionProvider.suggest(PlayerIdentity.knownNames(context.getSource().getServer()), builder))
+					.then(Commands.argument("de", StringArgument.word())
+						.suggests(CommandSuggestions.knownNames())
+						.then(Commands.argument("a", StringArgument.word())
+							.suggests(CommandSuggestions.knownNames())
 							.executes(StarlightCommands::migrateRecord))))
 				.then(Commands.literal("borrar")
 					.requires(op("command/prank_borrar"))
-					.then(Commands.argument("jugador", StringArgumentType.word())
-						.suggests((context, builder) -> SharedSuggestionProvider.suggest(PlayerIdentity.knownNames(context.getSource().getServer()), builder))
+					.then(Commands.argument("jugador", StringArgument.word())
+						.suggests(CommandSuggestions.knownNames())
 						.executes(StarlightCommands::deleteRecord))));
 
 			dispatcher.register(Commands.literal("medalla")
 				.requires(op("command/medalla"))
 				.then(Commands.literal("dar")
 					.then(playerArgument()
-						.then(Commands.argument("medalla", StringArgumentType.word())
-							.suggests((context, builder) -> SharedSuggestionProvider.suggest(
-								StarlightConfig.get().medals.keySet(),
-								builder,
-								id -> id,
-								id -> Component.literal(label(StarlightConfig.get().medal(id), id))
-							))
+						.then(Commands.argument("medalla", StringArgument.word())
+							.suggests(CommandSuggestions.medals())
 							.executes(context -> giveMedal(context, false))
-							.then(Commands.argument("duracion", StringArgumentType.word())
+							.then(Commands.argument("duracion", StringArgument.word())
 								.executes(context -> giveMedal(context, true))))))
 				.then(Commands.literal("quitar")
 					.then(playerArgument()
-						.then(Commands.argument("medalla", StringArgumentType.word())
-							.suggests((context, builder) -> SharedSuggestionProvider.suggest(StarlightConfig.get().medals.keySet(), builder))
+						.then(Commands.argument("medalla", StringArgument.word())
+							.suggests(CommandSuggestions.medalIds())
 							.executes(StarlightCommands::revokeMedal))))
 				.then(Commands.literal("lista")
 					.executes(StarlightCommands::listMedalDefinitions)
@@ -146,7 +130,7 @@ public final class StarlightCommands {
 			context.getSource().sendFailure(Component.literal("Este comando solo lo puede usar un jugador."));
 			return 0;
 		}
-		String levelId = StringArgumentType.getString(context, "nivel");
+		String levelId = StringArgument.getString(context, "nivel");
 		MinecraftServer server = context.getSource().getServer();
 		StarlightSavedData data = StarlightSavedData.get(server);
 		SelfLevelResult result = data.selfSetLevel(player.getUUID(), player.getGameProfile().name(), levelId, System.currentTimeMillis());
@@ -172,7 +156,7 @@ public final class StarlightCommands {
 	}
 
 	private static int setLevel(CommandContext<CommandSourceStack> context, boolean restartLock) throws CommandSyntaxException {
-		String levelId = StringArgumentType.getString(context, "nivel");
+		String levelId = StringArgument.getString(context, "nivel");
 		if (!StarlightConfig.get().levels.containsKey(levelId)) {
 			context.getSource().sendFailure(Component.literal("No existe el nivel «" + levelId + "». Niveles: " + String.join(", ", StarlightConfig.get().levels.keySet()) + "."));
 			return 0;
@@ -343,7 +327,7 @@ public final class StarlightCommands {
 	}
 
 	private static int giveMedal(CommandContext<CommandSourceStack> context, boolean timed) throws CommandSyntaxException {
-		String medalId = StringArgumentType.getString(context, "medalla");
+		String medalId = StringArgument.getString(context, "medalla");
 		MedalEntry medal = StarlightConfig.get().medal(medalId);
 		if (medal == null) {
 			context.getSource().sendFailure(Component.literal("No existe la medalla «" + medalId + "»."));
@@ -352,7 +336,7 @@ public final class StarlightCommands {
 		Long expiresAt = null;
 		String durationLabel = "permanente";
 		if (timed) {
-			String raw = StringArgumentType.getString(context, "duracion");
+			String raw = StringArgument.getString(context, "duracion");
 			OptionalLong parsed = DurationParser.parseMillis(raw);
 			if (parsed.isEmpty()) {
 				context.getSource().sendFailure(Component.literal("Duración no válida. Usa 7d, 12h, 30m, 45s o una combinación como 1d12h."));
@@ -386,7 +370,7 @@ public final class StarlightCommands {
 	}
 
 	private static int revokeMedal(CommandContext<CommandSourceStack> context) throws CommandSyntaxException {
-		String medalId = StringArgumentType.getString(context, "medalla");
+		String medalId = StringArgument.getString(context, "medalla");
 		if (!StarlightConfig.get().medals.containsKey(medalId)) {
 			context.getSource().sendFailure(Component.literal("No existe la medalla «" + medalId + "»."));
 			return 0;
@@ -500,12 +484,12 @@ public final class StarlightCommands {
 	}
 
 	private static RequiredArgumentBuilder<CommandSourceStack, String> playerArgument() {
-		return Commands.argument("jugador", StringArgumentType.word())
-			.suggests((context, builder) -> SharedSuggestionProvider.suggest(PlayerIdentity.knownNames(context.getSource().getServer()), builder));
+		return Commands.argument("jugador", StringArgument.word())
+			.suggests(CommandSuggestions.knownNames());
 	}
 
 	private static List<NameAndId> profiles(CommandContext<CommandSourceStack> context) throws CommandSyntaxException {
-		String name = StringArgumentType.getString(context, "jugador");
+		String name = StringArgument.getString(context, "jugador");
 		Optional<NameAndId> resolved = PlayerIdentity.resolveKnown(context.getSource().getServer(), name);
 		if (resolved.isEmpty()) {
 			throw new SimpleCommandExceptionType(Component.literal(PlayerIdentity.unknownMessage(context.getSource().getServer(), name))).create();
@@ -514,7 +498,7 @@ public final class StarlightCommands {
 	}
 
 	private static NameAndId storedProfile(CommandContext<CommandSourceStack> context, String argument) throws CommandSyntaxException {
-		String name = StringArgumentType.getString(context, argument);
+		String name = StringArgument.getString(context, argument);
 		Optional<NameAndId> resolved = PlayerIdentity.resolveStored(context.getSource().getServer(), name);
 		if (resolved.isEmpty()) {
 			throw new SimpleCommandExceptionType(Component.literal(PlayerIdentity.unknownMessage(context.getSource().getServer(), name))).create();

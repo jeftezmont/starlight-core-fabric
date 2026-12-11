@@ -1,12 +1,15 @@
 package dev.isnom.starlight.command;
 
 import com.mojang.brigadier.context.CommandContext;
+import dev.isnom.starlight.config.StarlightConfig;
 import dev.isnom.starlight.display.DisplayTeams;
-import dev.isnom.starlight.rank.Ranks;
 import net.fabricmc.fabric.api.command.v2.CommandRegistrationCallback;
+import net.fabricmc.fabric.api.permission.v1.PermissionPredicates;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
 import net.minecraft.network.chat.Component;
+import net.minecraft.resources.Identifier;
+import net.minecraft.server.permissions.PermissionLevel;
 import net.minecraft.server.level.ServerPlayer;
 
 import java.util.HashMap;
@@ -21,7 +24,10 @@ public final class StarlightAdminCommands {
 
 	public static void register() {
 		CommandRegistrationCallback.EVENT.register((dispatcher, buildContext, selection) -> dispatcher.register(Commands.literal("starlight")
-			.requires(source -> Ranks.isOperator(source.permissions()))
+			.requires(PermissionPredicates.custom(
+				context -> context.permissionLevel().isEqualOrHigherThan(PermissionLevel.byId(StarlightConfig.get().ranks().opLevel())),
+				false
+			))
 			.then(Commands.literal("equipos")
 				.then(Commands.literal("limpiar")
 					.executes(StarlightAdminCommands::clearManaged)

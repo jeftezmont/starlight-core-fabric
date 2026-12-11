@@ -17,7 +17,7 @@ import dev.isnom.starlight.rank.Ranks;
 import dev.isnom.starlight.text.BadgeRenderer;
 import net.minecraft.ChatFormatting;
 import net.minecraft.commands.CommandSourceStack;
-import net.minecraft.commands.Commands;
+import net.minecraft.commands.CommandPermissionLevels;
 import net.minecraft.core.BlockPos;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.Tag;
@@ -179,7 +179,7 @@ public final class ProfileService {
 	}
 
 	public static boolean isOp(CommandSourceStack source) {
-		return Commands.LEVEL_GAMEMASTERS.check(source.permissions());
+		return CommandPermissionLevels.LEVEL_GAMEMASTERS.check(source.permissions());
 	}
 
 	public static List<Component> viewLines(MinecraftServer server, UUID id, String name, boolean op) {

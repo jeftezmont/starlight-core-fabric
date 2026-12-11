@@ -15,7 +15,7 @@ import java.util.LinkedHashMap;
 import java.util.Map;
 
 public final class StarlightConfig {
-	public static final String DEFAULT_BRAND = "&6&lStarlight Core (ISNOM) 26.3&r";
+	public static final String DEFAULT_BRAND = "&6&lStarlight Core (ISNOM) 26.4&r";
 	public static final String DEFAULT_PVP_MESSAGE = "El PvP solo está activo entre jugadores con + en su nivel de pranks.";
 	private static final String PREVIOUS_PVP_MESSAGE = "El PvP está bloqueado: un jugador con nivel Sin pranks no puede hacer ni recibir daño de otros jugadores.";
 

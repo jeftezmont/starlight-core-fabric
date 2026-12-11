@@ -83,11 +83,11 @@ public final class StarlightDevTest {
 	}
 
 	private static void run(MinecraftServer server) throws Exception {
-		check("§6§lStarlight Core (ISNOM) 26.3§r".equals(server.getServerModName()), "marca F3/getServerModName=" + server.getServerModName());
+		check("§6§lStarlight Core (ISNOM) 26.4§r".equals(server.getServerModName()), "marca F3/getServerModName=" + server.getServerModName());
 		check("§6§lHola§r".equals(StarlightConfig.legacyCodes("&6&lHola&r")), "los códigos & se traducen a §");
 		Path config = FabricLoader.getInstance().getConfigDir().resolve("starlight_core.json");
 		String json = Files.readString(config);
-		check(json.contains("&6&lStarlight Core (ISNOM) 26.3&r"), "la config guarda la marca con códigos &");
+		check(json.contains("&6&lStarlight Core (ISNOM) 26.4&r"), "la config guarda la marca con códigos &");
 		check(json.contains("\"chatHead\": true"), "chatHead activo");
 		check(json.contains("sessionserver.mojang.com"), "proveedor de Mojang");
 		check(json.contains("api.minetools.eu"), "proveedor MineTools");
@@ -393,7 +393,7 @@ public final class StarlightDevTest {
 		runCommand(server, "perfil ver PerfilTest");
 		runCommand(server, "medallas");
 		runCommand(server, "perfil");
-		check(Commands.LEVEL_GAMEMASTERS.check(server.createCommandSourceStack().permissions()), "la consola cuenta como operador");
+		check(net.minecraft.commands.CommandPermissionLevels.LEVEL_GAMEMASTERS.check(server.createCommandSourceStack().permissions()), "la consola cuenta como operador");
 
 		check("miembro".equals(dev.isnom.starlight.rank.Ranks.effectiveId(server, profileId, profileName)), "sin asignación el rango es Miembro");
 		MutableComponent plate = dev.isnom.starlight.display.NamePlate.line(server, profileId, profileName);
@@ -608,8 +608,14 @@ public final class StarlightDevTest {
 	}
 
 	private static void checkParses(MinecraftServer server, String command) {
-		var parsed = server.getCommands().getDispatcher().parse(command, server.createCommandSourceStack());
-		check(parsed.getReader().getRemaining().isEmpty(), "parse /" + command + " sobra «" + parsed.getReader().getRemaining() + "»");
+		var parsed = server.getCommands().parseBox().parse(command, net.minecraft.commands.ParseContext.of(server.createCommandSourceStack()));
+		String leftover = "";
+		try {
+			parsed.unpack();
+		} catch (com.mojang.brigadier.exceptions.CommandSyntaxException error) {
+			leftover = error.getMessage();
+		}
+		check(leftover.isEmpty() && !parsed.isEmpty(), "parse /" + command + " " + leftover);
 	}
 
 	private static void runCommand(MinecraftServer server, String command) {
