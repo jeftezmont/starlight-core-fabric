@@ -389,6 +389,13 @@ public final class StarlightConfig {
 			true,
 			"Jugador legendario de Starlight y Redstorm. Su historia ya forma parte del mapa."
 		));
+		config.medals.put("dragon", new MedalEntry(
+			"Dragón",
+			"🔶",
+			"#D4A5F5",
+			false,
+			"Participó en la batalla contra el dragón. Estuvo allí cuando cayó."
+		));
 		config.ranks = RankSettings.createDefault();
 		config.tab = new TabSettings();
 		return config;

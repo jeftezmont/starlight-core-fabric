@@ -4,7 +4,7 @@
 
 Mod de **solo servidor** para Minecraft Java 26.4. Los clientes vanilla entran sin instalar nada: el mod no añade bloques, objetos ni registros sincronizados, y `fabric.mod.json` declara `"environment": "server"`.
 
-> ¿Tu servidor sigue en Minecraft 26.3? Usa [Starlight Core 1.1.0](https://github.com/jeftezmont/starlight-core-fabric/releases/tag/v1.1.0). La 1.2.0 es solo para 26.4.
+> ¿Tu servidor sigue en Minecraft 26.3? Usa [Starlight Core 1.1.0](https://github.com/jeftezmont/starlight-core-fabric/releases/tag/v1.1.0). La 1.2.1 es solo para 26.4.
 
 Cada jugador tiene un nivel de prank (inspirado en EliteCraft 4) y puede acumular medallas. El orden, en el chat, en la lista y en el nametag, es: prefijo del equipo, nombre, un espacio, icono del nivel y medallas. La cabeza solo va en el chat, delante de todo. El prefijo y el sufijo del equipo vanilla se conservan. Quien está en **Sin pranks** no hace ni recibe daño de otros jugadores.
 
@@ -29,7 +29,7 @@ Versiones tomadas de [fabricmc.net/develop](https://fabricmc.net/develop) para 2
 ## Instalación
 
 1. Monta un servidor dedicado de Fabric 26.4 con Loader 0.20.1.
-2. Coloca en `mods/` el jar de Fabric API `0.169.2+26.4` y `starlight_core-1.2.0.jar`.
+2. Coloca en `mods/` el jar de Fabric API `0.169.2+26.4` y `starlight_core-1.2.1.jar`.
 3. No hace falta ningún mod en el cliente.
 4. Arranca el servidor. La primera vez se crea `config/starlight_core.json`.
 5. Los datos de cada UUID se guardan en el mundo (`data/`, estado persistente) y sobreviven a un reinicio.
@@ -42,7 +42,7 @@ El nivel por defecto es **Sin pranks**. Hasta que alguien con permiso lo cambie,
 ./gradlew build
 ```
 
-El jar queda en `build/libs/starlight_core-1.2.0.jar`.
+El jar queda en `build/libs/starlight_core-1.2.1.jar`.
 
 Para abrir un servidor de desarrollo:
 
@@ -113,8 +113,9 @@ Un jugador puede llevar varias. Por defecto se dibujan después del icono de pra
 | `configurador` | `{ }` | `#55FFFF` | sí | permanente |
 | `filantropia` | ❤ | `#AA0000` | no | permanente |
 | `leyenda` | ★ | `#FFAA00` | sí | permanente |
+| `dragon` | 🔶 | `#D4A5F5` | no | permanente |
 
-`filantropia` es un ❤ rojo, sin negrita y permanente. Al pasar el cursor: «Otorgado a quienes hayan donado su tiempo para cumplir un encargo.» `leyenda` es una ★ dorada, en negrita y permanente. Al pasar el cursor: «Jugador legendario de Starlight y Redstorm. Su historia ya forma parte del mapa.»
+`filantropia` es un ❤ rojo, sin negrita y permanente. Al pasar el cursor: «Otorgado a quienes hayan donado su tiempo para cumplir un encargo.» `leyenda` es una ★ dorada, en negrita y permanente. Al pasar el cursor: «Jugador legendario de Starlight y Redstorm. Su historia ya forma parte del mapa.» `dragon` es un 🔶 lila (`#D4A5F5`, RGB 212, 165, 245), sin negrita y permanente. Al pasar el cursor: «Participó en la batalla contra el dragón. Estuvo allí cuando cayó.» Ese carácter no está en la lámina de Mojangles de Java 26.4: lo dibuja el Unifont de reserva, a 16 px, y el lila sí lo tiñe. Un ◆ de la fuente principal saldría al tamaño de la ★.
 
 Para añadir otra medalla basta con una entrada nueva en `medals` y reiniciar (o volver a generar la clave si faltaba: al arrancar se rellenan las medallas por defecto que no estén).
 
@@ -238,7 +239,7 @@ Cambiar nivel abre otro diálogo con los niveles y las mismas reglas que `/prank
 
 Server-side Fabric mod for Minecraft Java 26.4. Source and homepage: https://github.com/jeftezmont/starlight-core-fabric. Author: Jefté Montenegro / ISNOM. Vanilla clients join without a client mod (`"environment": "server"`). The mod adds no synced blocks or items.
 
-> Still on Minecraft 26.3? Use [Starlight Core 1.1.0](https://github.com/jeftezmont/starlight-core-fabric/releases/tag/v1.1.0). Version 1.2.0 targets 26.4 only.
+> Still on Minecraft 26.3? Use [Starlight Core 1.1.0](https://github.com/jeftezmont/starlight-core-fabric/releases/tag/v1.1.0). Version 1.2.1 targets 26.4 only.
 
 It runs on ISNOM's Minecraft servers, Starlight and Redstorm, and it is free for anyone to use (MIT). Donations: https://paypal.me/isnom
 
@@ -264,7 +265,7 @@ Use Java 25, Fabric Loader 0.20.1, Fabric API `0.169.2+26.4`, Loom `1.20.1`. Tho
 ./gradlew build
 ```
 
-Put `build/libs/starlight_core-1.2.0.jar` and Fabric API in the server `mods/` folder. Nothing goes on the client. Player data is stored by UUID in the world save.
+Put `build/libs/starlight_core-1.2.1.jar` and Fabric API in the server `mods/` folder. Nothing goes on the client. Player data is stored by UUID in the world save.
 
 ### Commands
 
@@ -287,7 +288,7 @@ Duration examples: `7d`, `12h`, `1d12h`. Omit it for a permanent medal. Give the
 /medalla dar <player> configurador
 ```
 
-`configurador` is aqua `#55FFFF`, icon `{ }` (braces with a space), bold, permanent. `serendipia` is the gold ✪ medal and can expire. `filantropia` is a red ❤, not bold, permanent, with the hover text “Otorgado a quienes hayan donado su tiempo para cumplir un encargo.” `leyenda` is a gold `#FFAA00` ★, bold, permanent, with the hover text “Jugador legendario de Starlight y Redstorm. Su historia ya forma parte del mapa.” Add later medals in `config/starlight_core.json` with `icon`, `color`, `name`, `description`, and optional `bold`. Missing default medals are filled in on startup.
+`configurador` is aqua `#55FFFF`, icon `{ }` (braces with a space), bold, permanent. `serendipia` is the gold ✪ medal and can expire. `filantropia` is a red ❤, not bold, permanent, with the hover text “Otorgado a quienes hayan donado su tiempo para cumplir un encargo.” `leyenda` is a gold `#FFAA00` ★, bold, permanent, with the hover text “Jugador legendario de Starlight y Redstorm. Su historia ya forma parte del mapa.” `dragon` is a lilac `#D4A5F5` (RGB 212, 165, 245) 🔶, not bold, permanent, with the hover text “Participó en la batalla contra el dragón. Estuvo allí cuando cayó.” Java 26.4’s Mojangles sheet does not include 🔶, so the glyph comes from the Unifont fallback at 16 px and the lilac color does tint it. A Mojangles ◆ would sit at the same size as the ★. Add later medals in `config/starlight_core.json` with `icon`, `color`, `name`, `description`, and optional `bold`. Missing default medals are filled in on startup.
 
 Players choose which medals show, up to 3, in their own order. The others stay owned but hidden. `/medallas` lists that. `/medallas mostrar <medal> [position]`, `/medallas ocultar <medal>`, `/medallas orden <m1> [m2] [m3]`, `/medallas ocultar-todas` and `/medallas mostrar-todas` change it. A newly granted medal is shown automatically when fewer than 3 are visible and “hide all” is off. Chat, tab and the nametag use only that visible list.
 
